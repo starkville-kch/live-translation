@@ -51,8 +51,9 @@ from app.logger import server_log
 
 
 PAUSE_THRESHOLD_S = 1.5  # seconds without new tokens before committing current line
-MAX_LINE_CHARS = 150      # force-commit when line exceeds this length (continuous speech)
-_BOUNDARY_LOOKBACK = 60  # search the last N chars for a natural split point
+MIN_SENTENCE_COMMIT_CHARS = 85  # group short sentences; commit complete sentences once >= this length
+MAX_LINE_CHARS = 220     # force-commit when a single sentence exceeds this length
+_BOUNDARY_LOOKBACK = 80  # search the last N chars for a clause/word split point
 
 # Interacting timing constants:
 # Mobile browsers (iOS Safari, Android Chrome) throttle background setInterval timers to ~60s,
@@ -60,7 +61,7 @@ _BOUNDARY_LOOKBACK = 60  # search the last N chars for a natural split point
 # We set CLIENT_INACTIVE_TTL_S to 120.0s (2.0:1 ratio, +100% safety margin against 60s throttle).
 MOBILE_BACKGROUND_THROTTLE_INTERVAL_S: float = 60.0
 CLIENT_INACTIVE_TTL_S: float = 120.0
-RTT_SAMPLE_MAX_AGE_S: float = 60.0
+RTT_SAMPLE_MAX_AGE_S: float = 120.0
 
 
 @dataclass
@@ -183,7 +184,7 @@ class CaptionBroadcaster:
         self._rtt_samples_local = [s for s in self._rtt_samples_local if now - s[0] <= RTT_SAMPLE_MAX_AGE_S]
         self._rtt_samples_public = [s for s in self._rtt_samples_public if now - s[0] <= RTT_SAMPLE_MAX_AGE_S]
 
-        if is_local:
+        if route == "local":
             self._rtt_samples_local.append((now, float(rtt_ms)))
         else:
             self._rtt_samples_public.append((now, float(rtt_ms)))
@@ -206,8 +207,8 @@ class CaptionBroadcaster:
             t_lang = val[2] if len(val) >= 3 else self.target_lang
             by_target[t_lang] = by_target.get(t_lang, 0) + 1
 
-        local_valid = [s[1] for s in self._rtt_samples_local if now - s[0] <= 60.0]
-        public_valid = [s[1] for s in self._rtt_samples_public if now - s[0] <= 60.0]
+        local_valid = [s[1] for s in self._rtt_samples_local if now - s[0] <= RTT_SAMPLE_MAX_AGE_S]
+        public_valid = [s[1] for s in self._rtt_samples_public if now - s[0] <= RTT_SAMPLE_MAX_AGE_S]
 
         import statistics
         local_rtt = round(statistics.median(local_valid)) if local_valid else None
@@ -311,11 +312,11 @@ class CaptionBroadcaster:
         self._caption_count += 1
         self._last_token_at = time.monotonic()
 
-        # Force-commit when the line grows too long during continuous speech.
-        # Prefer splitting after a sentence-end or clause boundary in the last
-        # _BOUNDARY_LOOKBACK chars; fall back to the last space if none found.
-        if len(self._current_line) >= MAX_LINE_CHARS:
-            cut = self._find_split(self._current_line)
+        # Commit complete sentences once the buffer reaches MIN_SENTENCE_COMMIT_CHARS,
+        # or force-commit when a single unbroken line reaches MAX_LINE_CHARS.
+        sentence_cut = self._find_sentence_end(self._current_line)
+        if sentence_cut > 0 or len(self._current_line) >= MAX_LINE_CHARS:
+            cut = sentence_cut if sentence_cut > 0 else self._find_split(self._current_line)
             to_commit = self._current_line[:cut].rstrip()
             remainder = self._current_line[cut:].lstrip()
             to_commit = self._corrector.correct(to_commit)
@@ -356,27 +357,36 @@ class CaptionBroadcaster:
         loop = asyncio.get_event_loop()
         self._commit_task = loop.create_task(self._schedule_commit())
 
-    def _find_split(self, line: str) -> int:
-        """Return the index after which to split the line.
+    def _find_sentence_end(self, line: str) -> int:
+        """Return split index after a sentence-end boundary if >= MIN_SENTENCE_COMMIT_CHARS."""
+        best = -1
+        for punct in (". ", "! ", "? "):
+            pos = line.rfind(punct)
+            if pos >= 0 and (pos + len(punct)) >= MIN_SENTENCE_COMMIT_CHARS:
+                best = max(best, pos + len(punct))
+        return best
 
-        Search the last _BOUNDARY_LOOKBACK characters for:
-          1. Sentence end followed by a space:  '. '  '! '  '? '
-          2. Clause boundary followed by a space:  ', '  '; '
-          3. Last space (word boundary fallback)
-        Returns the position *after* the punctuation/space so the commit
-        text ends naturally and the remainder starts cleanly.
+    def _find_split(self, line: str) -> int:
+        """Return the index after which to split an over-length line.
+
+        1. Prefer any sentence-end boundary ('. ', '! ', '? ') past MIN_SENTENCE_COMMIT_CHARS.
+        2. Otherwise search the last _BOUNDARY_LOOKBACK chars for '; ' or ', '.
+        3. Fall back to the last space.
         """
+        sentence_cut = self._find_sentence_end(line)
+        if sentence_cut > 0:
+            return sentence_cut
+
         search_start = max(0, len(line) - _BOUNDARY_LOOKBACK)
         window = line[search_start:]
 
-        # Try sentence-end boundaries first
-        for punct in ('. ', '! ', '? ', '; ', ', '):
+        for punct in ("; ", ", "):
             pos = window.rfind(punct)
             if pos >= 0:
                 return search_start + pos + len(punct)
 
         # Fall back to last space
-        pos = line.rfind(' ')
+        pos = line.rfind(" ")
         return pos if pos > 0 else len(line)
 
     async def _schedule_commit(self) -> None:

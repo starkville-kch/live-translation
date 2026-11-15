@@ -486,7 +486,7 @@
 </div>
 
 <div id="tap-hint" style="text-align:center; font-size:12px; color:var(--color-text-muted); padding:4px 20px; background:var(--color-warm-50); border-bottom:1px solid var(--color-warm-100); flex-shrink:0;">
-  Tap a sentence to see the original text
+  Tap a sentence to see the original text · Live AI translation is optimized for spoken sermons &amp; prayers (song lyrics may be approximate)
 </div>
 
 <div id="history">
@@ -1092,10 +1092,15 @@ initLanguageSelection();
 
 // ── Telemetry ping/pong ───────────────────────────────────────────────────
 let _telemetryWs = null;
-let _telemetryClientId = sessionStorage.getItem('skc_cid');
-if (!_telemetryClientId) {
+let _telemetryClientId = '';
+try {
+  _telemetryClientId = sessionStorage.getItem('skc_cid') || '';
+  if (!_telemetryClientId) {
+    _telemetryClientId = 'c_' + Math.random().toString(36).substring(2, 10);
+    sessionStorage.setItem('skc_cid', _telemetryClientId);
+  }
+} catch (_) {
   _telemetryClientId = 'c_' + Math.random().toString(36).substring(2, 10);
-  sessionStorage.setItem('skc_cid', _telemetryClientId);
 }
 
 function sendTelemetryTargetUpdate(lang) {

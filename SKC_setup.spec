@@ -35,9 +35,13 @@ hiddenimports += [
     "PIL.ImageTk",
     "qrcode",
     "qrcode.image.pil",
+    "qrcode.image.styledpil",
+    "qrcode.image.styles.moduledrawers.pil",
+    "qrcode.image.styles.colormasks",
     "certifi",
     "app.config",
     "app.cloudflared_service",
+    "app.qr_utils",
 ]
 
 native_library_dir = Path(sys.base_prefix) / "Library" / "bin"

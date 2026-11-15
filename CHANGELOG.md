@@ -5,6 +5,24 @@ All notable changes to the Starkville Korean Church Live Translation System will
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.4.5] - 2026-11-15
+
+### Added
+- Added localhost-only folder-open buttons (`Transcripts` and `Recordings`) to the operator console with bilingual (Korean/English) hover tooltips and a guarded `POST /api/open-folder` endpoint.
+- Added an attendee page notice clarifying that live translation focuses on spoken sermons and prayers rather than sung lyrics.
+- Added Korean/English language toggle, `A-`/`A+` font-size adjustment (with a larger default font), and a one-click **Generate QR Code** button in `SKC_setup.exe` that exports branded QR PNGs (`qr_live_<short>_local.png`, optional `_public.png`, `qr_local.png`, and `qr_local_print.html`) for PowerPoint slides and printing.
+
+### Changed
+- Shared the branded QR generator (`app/qr_utils.py`, rounded navy modules, gold finder eyes, church logo, and Wi-Fi/Public badge) between the web server and `SKC_setup.exe`.
+- Updated `CaptionBroadcaster` sentence-boundary commit thresholds (`MIN_SENTENCE_COMMIT_CHARS = 85`, `MAX_LINE_CHARS = 220`, `_BOUNDARY_LOOKBACK = 80`) to avoid short choppy fragments while keeping complete sentences readable without scrolling.
+- Improved Korean UI font rendering in the operator console (`Malgun Gothic`, `Apple SD Gothic Neo`, `Noto Sans KR`) and increased preview panel height to 312px.
+- Added `수탁빌` variants to `config/name_corrections.yaml` for automatic Starkville church name correction.
+- Updated `how_to_use.html` to embed the Setup Wizard screenshot directly, fold Troubleshooting & FAQ by default, and simplify the Transcripts & Recordings guide.
+
+### Fixed
+- Removed the empty layout gap below the translation model selector by collapsing `.output-hidden-indicator` when inactive.
+- Fixed network RTT telemetry reliability by removing the 0.5s `ws.receive_json()` cancellation loop in `/ws/telemetry`, aligning `RTT_SAMPLE_MAX_AGE_S` (120s) and `route_override` routing in `CaptionBroadcaster`, guarding `sessionStorage` in restricted attendee webviews, and preventing `nullms` in the Dual QR modal.
+
 ## [3.4.4] - 2026-11-09
 
 ### Added

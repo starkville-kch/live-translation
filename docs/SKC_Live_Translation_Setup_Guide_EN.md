@@ -2,7 +2,7 @@
 
 **Installation and first-use guide**
 
-v3.4.4 · November 9, 2026
+v3.4.5 · November 15, 2026
 
 SKC Live Translation is a Windows application that provides live captions and spoken translation during worship. You can use it at your church by entering your church name, logo, and local address during setup.
 
@@ -28,7 +28,16 @@ Open this file:
 SKC_setup.exe
 ```
 
-When the setup window opens, start with your church information. It is fine if you do not have a Google API key yet. You will prepare it in the next steps.
+When the setup window opens, you can use **🌐 한국어 / English** in the top-right bar to switch languages and **A- / A+** to adjust font size. Start with your church information. It is fine if you do not have a Google API key yet. You will prepare it in the next steps.
+
+![Live Translation Setup Wizard](../app/setup_screen.png)
+
+**Setup Window at a Glance**
+
+- **1. Church & Local Network (Card 1)**: Enter the church name, mobile short name, local mDNS hostname (`http://jkc.local:8080`), church logo, and optional operator password. Click **Generate QR Code (PNG & Print Poster)** to create `qr_live_<short>_local.png` (plus `_public.png` if Public URL is set) for PowerPoint slides and `qr_local_print.html` for printing.
+- **2. Google Gemini API (Card 2)**: Open Google AI Studio and billing guides, paste your API key, and click **Test Connection & Model Availability** to verify connectivity.
+- **3. Public HTTPS / Cloudflare Named Tunnel (Card 3, Optional)**: Starts collapsed. Skip it for church Wi-Fi only, or expand it to enter a Cloudflare public URL and tunnel token for external LTE/5G access.
+- **Setup Readiness & Save**: The bottom bar shows **Local Network**, **Gemini**, and **Public HTTPS** status badges. Click **Save & Finish** to save settings and generate QR files.
 
 > If you are replacing an older version, close it first and keep its folder as a backup. Copy its `.env`, `config.yaml`, and `branding/` into the new folder to keep your existing settings.
 
@@ -126,14 +135,15 @@ Public HTTPS is for attendees. Open the operator console on the PC or through th
 
 Once you have entered the settings and checked the connection, click **Save & Finish** at the bottom of the window.
 
-Your church information and API key are saved. The application also creates these files in the same folder:
+Your church information and API key are saved. The application also creates these files in the same folder (you can also generate them anytime by clicking **Generate QR Code** in Card 1):
 
 ```text
+qr_live_jkc_local.png
 qr_local.png
 qr_local_print.html
 ```
 
-`qr_local.png` is a QR image for a TV screen or bulletin. `qr_local_print.html` is a printable page with your church name, QR code, and connection instructions.
+`qr_live_jkc_local.png` (plus `qr_live_jkc_public.png` if Public URL is set) and `qr_local.png` are branded QR images ready for PowerPoint slides, TV screens, or bulletins. `qr_local_print.html` is a printable page with your church name, QR code, and connection instructions.
 
 Your initial setup is complete. Next, prepare the QR handout and try connecting with a phone.
 
@@ -194,7 +204,7 @@ logs/recordings/current_week/
 
 When a new recording starts, generated recordings older than 21 days are cleaned up. Copy audio you want to keep into another folder. A recording warning can mean that no MP3 is being saved, so please check it before worship.
 
-Transcripts and session summaries are in `logs/sessions/`. To align them with video, first check when recording began. Transcript times include the delay before translated output arrives.
+Transcripts and session summaries are in `logs/sessions/`. Use **Open Transcripts Folder** and **Open Recordings Folder** on the operator console to jump straight to those folders, or click **Guide** in the top-right bar to open `how_to_use.html`. To align transcripts with video, first check when recording began. Transcript times include the delay before translated output arrives.
 
 If startup is slow or an error occurs, `logs/startup.log` and `logs/ops.log` can help identify the problem. These logs are created during normal use; a separate diagnostic run is not needed.
 

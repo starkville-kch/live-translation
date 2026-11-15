@@ -21,6 +21,13 @@ def prepare(source: Path, output: Path, root: Path, language: str) -> tuple[Path
     work.mkdir(parents=True, exist_ok=True)
     template = Path(__file__).with_name("templates") / "installation_guide.html"
     body = MarkdownIt("commonmark", {"html": False}).render(source.read_text(encoding="utf-8"))
+    for asset_name in ("setup_screen.png", "operator_screen.png"):
+        src_asset = root / "app" / asset_name
+        if src_asset.is_file():
+            dst_asset = work / "app" / asset_name
+            dst_asset.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src_asset, dst_asset)
+    body = body.replace('src="../app/', 'src="app/')
     html = work / "guide.html"
     title = "SKC Live Translation - Setup and First Use" if language == "en" else "SKC Live Translation - 처음 설치와 사용 안내"
     html.write_text(Template(template.read_text(encoding="utf-8")).substitute(content=body, language=language, title=title), encoding="utf-8")

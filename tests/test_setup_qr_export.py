@@ -5,7 +5,7 @@ import re
 from PIL import Image
 import pytest
 
-from setup_gui import create_local_qr
+from setup_gui import create_local_qr, export_qr_assets
 
 
 @pytest.mark.parametrize("hostname,port,expected", [
@@ -36,3 +36,20 @@ def test_local_qr_files_are_regenerated_after_address_change(tmp_path):
     assert png.read_bytes() != before
     assert "http://newchurch.local:8080" in poster.read_text(encoding="utf-8")
     assert "http://oldchurch.local:8080" not in poster.read_text(encoding="utf-8")
+
+
+def test_export_qr_assets_writes_powerpoint_named_pngs(tmp_path):
+    res = export_qr_assets(
+        tmp_path,
+        "skc",
+        8080,
+        "Starkville Korean Church",
+        short_name="SKC",
+        public_url="https://live.starkvillekoreanchurch.org",
+    )
+    assert res["local_named_png"].name == "qr_live_skc_local.png"
+    assert res["public_named_png"].name == "qr_live_skc_public.png"
+    assert res["local_named_png"].read_bytes() == res["local_png"].read_bytes()
+    with Image.open(BytesIO(res["public_named_png"].read_bytes())) as img:
+        assert img.format == "PNG"
+        assert img.width >= 300

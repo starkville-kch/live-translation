@@ -5,7 +5,7 @@
 
 ---
 
-처음 설치와 QR 안내: [한국어 설치·사용 안내](</docs/한인교회 통역 시스템 처음 셋업 (SKC-translate).md>) · [한국어 PDF](</docs/한인교회 통역 시스템 처음 셋업 (SKC-translate).pdf>) · [English PDF](/docs/SKC_Live_Translation_Setup_Guide_EN.pdf). 설정을 저장하면 프로그램 폴더에 `qr_local.png`와 인쇄용 `qr_local_print.html`이 생성됩니다.
+처음 설치와 QR 안내: [한국어 설치·사용 안내](</docs/한인교회 통역 시스템 처음 셋업 (SKC-translate).md>) · [한국어 PDF](</docs/한인교회 통역 시스템 처음 셋업 (SKC-translate).pdf>) · [English PDF](/docs/SKC_Live_Translation_Setup_Guide_EN.pdf). 설정 마법사의 **QR 코드 생성** 또는 저장을 실행하면 프로그램 폴더에 파워포인트용 `qr_live_<약칭>_local.png`(공용 URL 입력 시 `_public.png` 포함), `qr_local.png`, 인쇄용 `qr_local_print.html`이 생성됩니다.
 
 언어 선택 / Select Language:
 - 🇰🇷 [한국어: 실시간 예배 번역 시스템](#korean-section)
@@ -63,7 +63,6 @@
   * **API 키 발급 및 등록**: [Google AI Studio](https://aistudio.google.com/)에서 API 키를 발급받고 결제 정보(Billing)를 등록해야 합니다. 무료 키는 60분 연속 가동 시 분당 사용 한도를 초과해 자막이 끊길 수 있습니다.
   * **환경 변수 파일 설정**: 발급받은 키는 프로젝트 루트 폴더의 `.env` 파일에 `GEMINI_API_KEY=your_key` 형식으로 저장해 안전하게 관리합니다.
   * **로컬 인프라 제어**: `config.yaml` 파일에서 로컬 PC의 입력 믹서 번호 등을 지정합니다.
-  * **소유권 이양**: 교회 시스템이 계속 안정적으로 운영되도록 GitHub 권한과 Google Billing 소유권을 다음 관리자에게 안전하게 넘기는 절차를 안내합니다.
 
 ---
 
@@ -77,8 +76,8 @@
 * **주요 요소 설명**:
   * **언어 선택기 (`[ English | 한국어 ]`)**: 상단 헤더에서 운영자 인터페이스 언어를 영어 또는 한국어로 실시간 전환합니다.
   * **오디오 장치 설정 (Audio Device Index)**: 현재 Windows PC에 연결된 오디오 입력 장치를 드롭다운에서 선택하고 레벨 미터로 입력 감도를 확인합니다.
-  * **제어 스위치 (Start / Pause / Stop)**:
-    * `Start`를 눌러 AI 번역을 시작하고, 예배 도중 잠시 멈출 때는 `Pause`를, 예배가 끝나면 `Stop`을 눌러 자막 텍스트를 저장합니다.
+  * **제어 스위치 (Start / Pause / Stop / Auto-Stop / 폴더 바로가기)**:
+    * `▶ 번역 시작`으로 AI 번역을 시작하고, `일시정지`/`재개`로 잠시 멈췄다 이어갈 수 있으며, `■ 서비스 종료`로 자막을 최종 저장합니다. 아래에는 `음성 미감지 시 자동종료` 타이머와 `[📁 번역·자막 폴더 열기]`, `[📁 오디오 녹음 폴더 열기]` 바로가기가 있습니다.
   * **상태 모니터 & 텔레메트리 (Status & Telemetry)**: 제미나이 AI 처리 지연(Latency), 현장 Wi-Fi 및 공용 HTTPS 접속자 수, RTT 네트워크 품질을 실시간 모니터링합니다.
   * **음성 통역 모니터 (Audio Monitor)**: 관리자가 헤드폰이나 이어폰을 착용하고 참석자에게 송출되는 영어 번역 음성을 서버 PC에서 직접 모니터링하며 볼륨을 조절합니다.
   * **공용 HTTPS QR 코드 & 링크 (Attendee Access)**: Cloudflare Tunnel 기반 공용 보안 QR 코드로 LTE/5G 모바일 환경에서도 즉시 접속할 수 있으며, 터널을 쓰지 않을 때는 현장 Wi-Fi 단독 모드로 자동 전환됩니다.
@@ -89,7 +88,7 @@
 
 평소처럼 `SKC_translation.exe`를 실행하면 프로그램의 시작 단계별 시간과 한 줄 요약이 `logs/startup.log`에 자동으로 쌓입니다. 별도 진단 실행이나 설정은 필요하지 않습니다. 교회 PC의 지연을 확인할 때 이 파일과, 있으면 `startup.log.1`도 전달하면 됩니다.
 
-이름 교정은 `config/name_corrections.yaml`에 직접 등록하며 확정 자막과 전사 파일에만 적용합니다. 합성 음성과 Google의 인식 결과는 바뀌지 않습니다. 새 버전의 전사 정확도 개선은 아직 실음성으로 입증되지 않았습니다. 제공된 두 기계 전사본에 대한 기존 라이브 전사 CER는 18.0%, 19.1%입니다. 평가 방법과 한계는 [평가 문서](docs/evaluation.md), 추가 화면 정리 제안은 [운영자 기능 검토표](docs/single_operator_audit.md)를 참고하세요.
+이름 교정은 `config/name_corrections.yaml`에 직접 등록하며 확정 자막과 전사 파일에만 적용됩니다.
 
 ### 2. 참석자 자막 및 오디오 수신 페이지 (`/live`)
 예배당 참석자가 스마트폰 브라우저에서 실시간 번역 자막을 읽고, 원문을 대조하며 통역 음성을 듣는 페이지입니다.
@@ -111,7 +110,8 @@
 ![Desktop Setup Wizard](app/setup_screen.png)
 
 * **주요 영역 설명**:
-  * **1. 교회 정보 및 로컬 네트워크 (Church & Local Network)**: 교회 정식 명칭, 참석자 모바일 화면용 약칭(Short Name), 로컬 mDNS 접속 호스트명(`http://skc.local:8080`), 로고 이미지 선택, 현장 운영자 화면의 선택적 로그인 비밀번호(`SKC_OPERATOR_PASSWORD`)를 설정합니다.
+  * **1. 교회 정보 및 로컬 네트워크 (Church & Local Network)**: 교회 정식 명칭, 참석자 모바일 화면용 약칭(Short Name), 로컬 mDNS 접속 호스트명(`http://skc.local:8080`), 로고 이미지 선택, 현장 운영자 화면의 선택적 로그인 비밀번호(`SKC_OPERATOR_PASSWORD`)를 설정하며, **QR 코드 생성** 버튼으로 파워포인트용 PNG(`qr_live_<약칭>_local.png` 등)와 인쇄용 안내문(`qr_local_print.html`)을 바로 만듭니다.
+  * **상단 언어 전환 및 글자 크기 조절**: 오른쪽 상단의 `A- / A+` 버튼으로 글자 크기를 조절하고, `🌐 한국어 / English` 버튼으로 설정 마법사 화면 언어를 전환할 수 있습니다.
   * **2. Google Gemini API 연동**: API 키 발급과 결제 등록 안내 링크를 제공하며, `[⚡ Test Connection & Model Availability]` 버튼으로 실시간 번역 모델과 정상 연결되는지 바로 확인합니다.
   * **3. 공용 HTTPS (Advanced)**: 처음에는 접혀 있으며 현장 Wi-Fi만 사용할 때는 건너뜁니다. Cloudflare 계정·도메인·터널이 준비된 경우 펼쳐서 고정 공용 URL과 토큰을 설정하고 `cloudflared.exe`를 다운로드합니다. 새 설치는 현장 Wi-Fi 전용이며 기존 공용 설정은 유지합니다. [Cloudflare 준비 조건](https://developers.cloudflare.com/tunnel/get-started/).
   * **준비상태 배지와 저장**: `Local URL set`은 주소 입력, 노란 `API key set`은 키 입력 상태이며 연결 시험이 통과하면 `Gemini verified`가 표시됩니다. 공용 URL과 터널 정보가 없으면 Cloudflare 배지는 숨깁니다. `[Save & Finish]`로 저장합니다.
@@ -232,7 +232,6 @@ All detailed guides for running, maintaining, and editing the system are managed
   * **API Key Procurement**: API keys must be generated via [Google AI Studio](https://aistudio.google.com/) with **Billing enabled (Paid Tier)**. Free keys will hit rate limits and fail during standard 60+ minute church services.
   * **Environment Configuration**: Keys are secured locally in a `.env` file (`GEMINI_API_KEY=your_key`) at the root directory.
   * **Local Device Binding**: Local mixer device configurations are bound via the local `config.yaml` file.
-  * **Governance & Handoff**: Outlines access rights transfer, repository delegation, and billing ownership handover rules for future church volunteers.
 
 ---
 
@@ -246,15 +245,15 @@ This page acts as the central control room for volunteers to generate attendee P
 * **Element Explanations**:
   * **Language Switcher (`[ English | 한국어 ]`)**: Toggle console display between English and Korean in real time.
   * **Audio Device Index**: Select the active USB mixer or microphone connected to the Windows PC and verify input on the live level meter.
-  * **Control Switches (Start / Pause / Stop)**:
-    * Press `Start` to open the AI translation session. Press `Pause` during brief breaks, and `Stop` at the end of the service to save transcripts.
+  * **Control Switches (Start / Pause / Stop / Auto-Stop / Quick Folders)**:
+    * Press `Start Translation` to open the AI translation session, `Pause`/`Resume` during brief breaks, and `Stop Service` at the end of the service to save transcripts. Below them are the `Auto-Stop on Silence` timer and quick shortcuts for `Open Transcripts Folder` and `Open Recordings Folder`.
   * **Status & Telemetry**: Real-time display of Gemini AI turn-onset latency, local Wi-Fi / public HTTPS listener counts, and network RTT.
   * **Audio Monitor**: Allows the operator to listen to the real-time translated voice via headphones and adjust volume.
   * **Public HTTPS QR & Link**: Displays a Cloudflare Tunnel QR code allowing mobile attendees to connect over cellular data (LTE/5G), automatically switching to Local Wi-Fi view when tunneling is unconfigured.
   * **Configured Model & Source Languages**: The model is fixed by `gemini.model`. Source languages are detected automatically, and language metadata does not block captions or audio. Recognition errors can still pass through.
   * **Responsive Two-Column Dashboard**: Status, captions, and controls occupy the left column. Input devices, translation languages, access QR codes, and events stack in the right column; narrow screens use one column.
 
-Input backup uses approximately 128 kbps CBR MP3 at the actual capture rate and channel count before downmixing, including translation pauses. Generated recordings older than 21 days are cleaned up when a new recording starts; locked files produce a warning. Copy important recordings elsewhere. Manual name corrections affect committed captions and saved transcripts only. Existing live-transcript CER against the two supplied machine references is 18.0% and 19.1%; this does not establish improved recognition in the new version. See [evaluation.md](docs/evaluation.md) for commands and limitations.
+Input backup uses approximately 128 kbps CBR MP3 at the actual capture rate and channel count before downmixing, including translation pauses. Generated recordings older than 21 days are cleaned up when a new recording starts; locked files produce a warning. Copy important recordings elsewhere. Manual name corrections affect committed captions and saved transcripts only.
 
 Run `SKC_translation.exe` as usual. The application automatically appends its startup phase timings and a summary to `logs/startup.log`. No separate diagnostic run or setting is required. Share that file and `startup.log.1`, if present, when investigating startup delays.
 
@@ -278,7 +277,8 @@ A standalone graphical configuration tool designed for volunteers to configure c
 ![Desktop Setup Wizard](app/setup_screen.png)
 
 * **Key Sections**:
-  * **1. Church & Local Network**: Configure the full church name, short name for mobile headers, local mDNS hostname (`http://skc.local:8080`), custom logo image, and optional local-console password (`SKC_OPERATOR_PASSWORD`).
+  * **1. Church & Local Network**: Configure the full church name, short name for mobile headers, local mDNS hostname (`http://skc.local:8080`), custom logo image, and optional local-console password (`SKC_OPERATOR_PASSWORD`), plus a **Generate QR Code (PNG & Print Poster)** button that exports `qr_live_<short>_local.png` (and `_public.png` if Public URL is set) for PowerPoint slides and `qr_local_print.html` for printing.
+  * **Header Language & Font Controls**: Use `A- / A+` in the top bar to adjust UI font size and `🌐 한국어 / English` to switch the setup wizard between English and Korean.
   * **2. Google Gemini API Setup**: Provides links to Google AI Studio and billing guides, with a one-click `[⚡ Test Connection & Model Availability]` probe to verify API credentials and live translation model readiness.
   * **3. Public HTTPS (Advanced)**: Starts collapsed and can be skipped for local Wi-Fi use. Expand it when your Cloudflare account, domain, and tunnel are ready, then enter a fixed public URL and token and download `cloudflared.exe`. New installations are local-only; existing public settings are preserved. [Cloudflare prerequisites](https://developers.cloudflare.com/tunnel/get-started/).
   * **Readiness Badges & Save**: `Local URL set` confirms an address is entered. Yellow `API key set` means a key is entered; `Gemini verified` follows a successful connection test. The Cloudflare badge is hidden without a public URL and tunnel details. Click `[Save & Finish]` to save.

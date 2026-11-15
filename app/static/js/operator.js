@@ -1157,8 +1157,8 @@ async function pollStatus() {
 
     const qrRttEl = document.getElementById('qr-rtt-stat');
     if (qrRttEl && st.telemetry) {
-      const pubRtt = st.telemetry.public_rtt_ms !== undefined ? st.telemetry.public_rtt_ms + 'ms' : '—';
-      const locRtt = st.telemetry.local_rtt_ms !== undefined ? st.telemetry.local_rtt_ms + 'ms' : '—';
+      const pubRtt = (st.telemetry.public_rtt_ms !== null && st.telemetry.public_rtt_ms !== undefined) ? Math.round(st.telemetry.public_rtt_ms) + 'ms' : '—';
+      const locRtt = (st.telemetry.local_rtt_ms !== null && st.telemetry.local_rtt_ms !== undefined) ? Math.round(st.telemetry.local_rtt_ms) + 'ms' : '—';
       qrRttEl.textContent = `RTT: Public ${pubRtt} · Local ${locRtt}`;
     }
 
@@ -2089,6 +2089,33 @@ if (btnSaveManage) {
       console.error('Failed to save supported languages:', e);
     }
   });
+}
+
+// ============================================================
+// QUICK FOLDER ACCESS
+// ============================================================
+async function openLocalFolder(target) {
+  try {
+    const res = await fetch('/api/open-folder', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ target })
+    });
+    if (!res.ok) {
+      console.error('Failed to open folder:', res.status);
+    }
+  } catch (e) {
+    console.error('Failed to open folder:', e);
+  }
+}
+
+const btnOpenSessionsDir = document.getElementById('btn-open-sessions-dir');
+if (btnOpenSessionsDir) {
+  btnOpenSessionsDir.addEventListener('click', () => openLocalFolder('sessions'));
+}
+const btnOpenRecordingsDir = document.getElementById('btn-open-recordings-dir');
+if (btnOpenRecordingsDir) {
+  btnOpenRecordingsDir.addEventListener('click', () => openLocalFolder('recordings'));
 }
 
 // ============================================================

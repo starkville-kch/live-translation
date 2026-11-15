@@ -54,9 +54,16 @@ COLOR_ERROR = "#c92a2a"
 CLOUDFLARED_DOWNLOAD_URL = "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe"
 
 
-def create_local_qr(app_root: Path, hostname: str, port: int, church_name: str) -> tuple[str, Path, Path]:
-    """Export the saved local attendee address as a PNG and an offline print page."""
-    import qrcode
+def create_local_qr(
+    app_root: Path,
+    hostname: str,
+    port: int,
+    church_name: str,
+    *,
+    logo_rel_path: str = "branding/church-logo.png",
+) -> tuple[str, Path, Path]:
+    """Export the saved local attendee address as a branded PNG and an offline print page."""
+    from app.qr_utils import build_branded_qr
 
     host = hostname.strip().rstrip(".")
     if not host:
@@ -66,12 +73,7 @@ def create_local_qr(app_root: Path, hostname: str, port: int, church_name: str) 
     scheme = "https" if port == 443 else "http"
     suffix = "" if port in (80, 443) else f":{port}"
     local_url = f"{scheme}://{host}{suffix}"
-    qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=12, border=4)
-    qr.add_data(local_url)
-    qr.make(fit=True)
-    buffer = BytesIO()
-    qr.make_image(fill_color="black", back_color="white").save(buffer, format="PNG")
-    png = buffer.getvalue()
+    png = build_branded_qr(local_url, network="lan", app_root=app_root, logo_rel_path=logo_rel_path)
     template_path = Path(__file__).resolve().parent / "app/templates/setup_qr_poster.html"
     poster = Template(template_path.read_text(encoding="utf-8")).substitute(
         church=escape(church_name), local_url=escape(local_url),
@@ -81,6 +83,193 @@ def create_local_qr(app_root: Path, hostname: str, port: int, church_name: str) 
     png_path.write_bytes(png)
     poster_path.write_text(poster, encoding="utf-8")
     return local_url, png_path, poster_path
+
+
+def _qr_slug(short_name: str, hostname: str) -> str:
+    import re
+    raw = (short_name or hostname or "church").strip().lower()
+    slug = re.sub(r"[^a-z0-9]+", "_", raw).strip("_")
+    return slug or "church"
+
+
+def export_qr_assets(
+    app_root: Path,
+    hostname: str,
+    port: int,
+    church_name: str,
+    short_name: str = "",
+    public_url: str = "",
+    logo_rel_path: str = "branding/church-logo.png",
+) -> dict:
+    """Export branded local and optional public QR PNGs (including PowerPoint-friendly named PNGs) and print poster."""
+    from app.qr_utils import build_branded_qr
+
+    local_url, png_path, poster_path = create_local_qr(
+        app_root, hostname, port, church_name, logo_rel_path=logo_rel_path
+    )
+    slug = _qr_slug(short_name, hostname)
+    local_named_png = app_root / f"qr_live_{slug}_local.png"
+    local_named_png.write_bytes(png_path.read_bytes())
+
+    clean_pub = public_url.strip()
+    pub_named_png: Path | None = None
+    if clean_pub:
+        if "://" not in clean_pub:
+            clean_pub = f"https://{clean_pub}"
+        pub_png = build_branded_qr(clean_pub, network="public", app_root=app_root, logo_rel_path=logo_rel_path)
+        pub_named_png = app_root / f"qr_live_{slug}_public.png"
+        pub_named_png.write_bytes(pub_png)
+
+    return {
+        "local_url": local_url,
+        "local_png": png_path,
+        "local_named_png": local_named_png,
+        "poster": poster_path,
+        "public_url": clean_pub,
+        "public_named_png": pub_named_png,
+    }
+
+
+SETUP_I18N: dict[str, dict[str, str]] = {
+    "en": {
+        "win_title": "Live Translation Setup",
+        "hdr_title": "Live Translation Setup",
+        "hdr_sub": "Configure church identity, Google Gemini API credentials, and local Wi-Fi access. Public HTTPS is optional.",
+        "lang_btn": "🌐 한국어",
+        "setup_lbl": "SETUP:",
+        "btn_cancel": "Cancel / Exit",
+        "btn_save": "💾 Save & Finish",
+        "card1_title": "1. CHURCH & LOCAL NETWORK",
+        "lbl_church_name": "Church Name:",
+        "lbl_short_name": "Short Name:",
+        "hint_short_name": "(compact mobile header)",
+        "lbl_local_url": "Local URL:",
+        "hint_local_url": "(e.g. http://skc{suffix})",
+        "lbl_logo": "Church Logo:",
+        "btn_logo": "Choose Logo...",
+        "lbl_pass": "Operator Pass:",
+        "btn_show": "Show",
+        "btn_hide": "Hide",
+        "hint_optional": "(optional)",
+        "hint_pass": "Protects the local operator console. Leave empty to skip login. Public HTTPS blocks operator access.",
+        "btn_gen_qr": "📷 Generate QR Code (PNG & Print Poster)",
+        "hint_qr": "Creates qr_live_<short>_local.png (plus _public.png if Public URL is set) for PowerPoint slides, and qr_local_print.html for printing.",
+        "card2_title": "2. GOOGLE GEMINI API",
+        "btn_studio": "🌐 Open Google AI Studio",
+        "btn_billing": "💳 Billing Setup Guide",
+        "lbl_api_key": "API Key:",
+        "btn_replace_key": "Replace Key...",
+        "btn_paste": "Paste",
+        "btn_cancel_small": "Cancel",
+        "lbl_key_status": "API Key Status:",
+        "key_configured": "● Configured",
+        "key_required": "⚪ Key required",
+        "lbl_model_target": "Model Target:",
+        "btn_test": "⚡ Test Connection & Model Availability",
+        "card3_collapsed": "▸ 3. PUBLIC HTTPS (Advanced)",
+        "card3_expanded": "▾ 3. PUBLIC HTTPS (Advanced)",
+        "card3_desc": "For a fixed public QR address: use your Cloudflare account, domain, and configured named tunnel.\nSkip this section for local Wi-Fi use.",
+        "btn_cf_dash": "🌐 Open Cloudflare Zero Trust (Get Token)",
+        "lbl_pub_url": "Public URL:",
+        "lbl_bin": "Tunnel Binary:",
+        "lbl_svc": "Windows Service:",
+        "btn_refresh": "🔄 Refresh",
+        "lbl_tok": "Tunnel Token:",
+        "btn_install_svc": "⚙️ Start / Install Service",
+        "tunnel_help": "• To get your Token: Open Cloudflare Zero Trust -> Networks -> Tunnels -> Configure -> Copy token string.\n• Token is saved locally to C:\\ProgramData\\cloudflared\\token. cloudflared.exe runs directly from this folder.",
+        "checking": "Checking...",
+        "bin_present": "🟢 Present in software folder{size}",
+        "bin_found": "🟢 Found in {parent}{size}",
+        "bin_missing": "⚪ Not Found (Required for Public HTTPS)",
+        "btn_redownload": "🔄 Re-download Binary",
+        "btn_download": "⬇️ Download cloudflared.exe",
+        "btn_downloading": "⏳ Downloading (~54 MB)...",
+        "svc_running": "🟢 RUNNING (Active)",
+        "svc_stopped": "🟡 STOPPED (Installed, not running)",
+        "svc_missing": "⚪ NOT INSTALLED",
+        "pill_local_set": "🟢 Local URL set",
+        "pill_local_req": "⚪ Local URL required",
+        "pill_gem_ok": "🟢 Gemini verified",
+        "pill_gem_set": "🟡 API key set",
+        "pill_gem_req": "⚪ API key required",
+        "pill_cf_run": "🟢 Tunnel running",
+        "pill_cf_dl": "🟡 Tunnel download needed",
+        "pill_cf_cfg": "🟡 HTTPS configured",
+        "qr_title": "QR Code Generated",
+        "qr_msg": "QR code files were created for printing or embedding in PowerPoint:\n\n• Local URL: {local_url}\n• PowerPoint PNG: {local_named}\n• Standard PNG: {local_png}\n• Print Poster: {poster}{pub_line}\n\nOpen the folder now?",
+        "qr_err_title": "QR Generation Error",
+        "qr_err_msg": "Could not generate QR code files:\n{err}",
+    },
+    "ko": {
+        "win_title": "실시간 통역 초기 설정",
+        "hdr_title": "실시간 통역 초기 설정",
+        "hdr_sub": "교회 정보, Google Gemini API 키, 현장 Wi-Fi 접속 주소를 설정합니다. 공용 HTTPS는 선택 사항입니다.",
+        "lang_btn": "🌐 English",
+        "setup_lbl": "설정 상태:",
+        "btn_cancel": "취소 / 닫기",
+        "btn_save": "💾 저장 후 완료",
+        "card1_title": "1. 교회 및 현장 네트워크",
+        "lbl_church_name": "교회 이름:",
+        "lbl_short_name": "약칭 (영문):",
+        "hint_short_name": "(모바일 상단 표시용)",
+        "lbl_local_url": "현장 접속 주소:",
+        "hint_local_url": "(예: http://skc{suffix})",
+        "lbl_logo": "교회 로고:",
+        "btn_logo": "로고 선택...",
+        "lbl_pass": "운영자 비밀번호:",
+        "btn_show": "보기",
+        "btn_hide": "숨기기",
+        "hint_optional": "(선택 사항)",
+        "hint_pass": "로컬 운영자 콘솔을 보호합니다. 비워 두면 로그인 없이 열립니다. 공용 HTTPS에서는 운영자 페이지가 차단됩니다.",
+        "btn_gen_qr": "📷 QR 코드 생성 (PNG 및 인쇄용 안내문)",
+        "hint_qr": "파워포인트 슬라이드용 qr_live_<약칭>_local.png(공용 URL 입력 시 _public.png 포함)와 인쇄용 qr_local_print.html 파일을 생성합니다.",
+        "card2_title": "2. GOOGLE GEMINI API",
+        "btn_studio": "🌐 Google AI Studio 열기",
+        "btn_billing": "💳 결제 설정 안내",
+        "lbl_api_key": "API 키:",
+        "btn_replace_key": "키 변경...",
+        "btn_paste": "붙여넣기",
+        "btn_cancel_small": "취소",
+        "lbl_key_status": "API 키 상태:",
+        "key_configured": "● 설정됨",
+        "key_required": "⚪ 키 필요",
+        "lbl_model_target": "통역 모델:",
+        "btn_test": "⚡ 연결 및 모델 사용 가능 여부 테스트",
+        "card3_collapsed": "▸ 3. 공용 HTTPS (고급 설정)",
+        "card3_expanded": "▾ 3. 공용 HTTPS (고급 설정)",
+        "card3_desc": "고정 공용 QR 주소를 쓰려면 Cloudflare 계정, 도메인, Named Tunnel을 설정하세요.\n현장 Wi-Fi만 사용할 경우 이 섹션은 건너뛰세요.",
+        "btn_cf_dash": "🌐 Cloudflare Zero Trust 열기 (토큰 발급)",
+        "lbl_pub_url": "공용 URL:",
+        "lbl_bin": "터널 실행 파일:",
+        "lbl_svc": "Windows 서비스:",
+        "btn_refresh": "🔄 새로고침",
+        "lbl_tok": "터널 토큰:",
+        "btn_install_svc": "⚙️ 서비스 시작 / 설치",
+        "tunnel_help": "• 토큰 위치: Cloudflare Zero Trust -> Networks -> Tunnels -> Configure -> 토큰 문자열 복사.\n• 토큰은 C:\\ProgramData\\cloudflared\\token에 저장되며, cloudflared.exe는 이 폴더에서 실행됩니다.",
+        "checking": "확인 중...",
+        "bin_present": "🟢 프로그램 폴더에 있음{size}",
+        "bin_found": "🟢 {parent} 폴더에서 찾음{size}",
+        "bin_missing": "⚪ 없음 (공용 HTTPS 사용 시 필요)",
+        "btn_redownload": "🔄 다시 다운로드",
+        "btn_download": "⬇️ cloudflared.exe 다운로드",
+        "btn_downloading": "⏳ 다운로드 중 (~54 MB)...",
+        "svc_running": "🟢 실행 중 (활성)",
+        "svc_stopped": "🟡 중지됨 (설치됨)",
+        "svc_missing": "⚪ 설치되지 않음",
+        "pill_local_set": "🟢 현장 주소 설정됨",
+        "pill_local_req": "⚪ 현장 주소 필요",
+        "pill_gem_ok": "🟢 Gemini 확인됨",
+        "pill_gem_set": "🟡 API 키 입력됨",
+        "pill_gem_req": "⚪ API 키 필요",
+        "pill_cf_run": "🟢 터널 실행 중",
+        "pill_cf_dl": "🟡 터널 다운로드 필요",
+        "pill_cf_cfg": "🟡 HTTPS 설정됨",
+        "qr_title": "QR 코드 생성 완료",
+        "qr_msg": "인쇄 및 파워포인트 삽입용 QR 코드 파일을 생성했습니다:\n\n• 현장 주소: {local_url}\n• PPT용 PNG: {local_named}\n• 기본 PNG: {local_png}\n• 인쇄용 안내문: {poster}{pub_line}\n\n지금 폴더를 여시겠습니까?",
+        "qr_err_title": "QR 생성 오류",
+        "qr_err_msg": "QR 코드 파일을 생성하지 못했습니다:\n{err}",
+    },
+}
 
 
 def sanitize_tunnel_token(raw_token: str) -> str:
@@ -130,6 +319,8 @@ class SetupApp:
         self.current_network = network_cfg()
         self.configured_model = gemini_model()
         self.cloudflared_service = cloudflared_service or CloudflaredService()
+        self.ui_lang = "en"
+        self.font_delta = 1
 
         # Check existing key and operator password in environment / .env
         self.existing_key = ""
@@ -143,57 +334,161 @@ class SetupApp:
 
         self._setup_styles()
         self._build_ui()
+        self._apply_ui_language()
+        self._apply_font_size()
         self._refresh_binary_status()
         self._update_readiness_pills()
 
+    def _t(self, key: str, **kwargs) -> str:
+        table = SETUP_I18N.get(self.ui_lang, SETUP_I18N["en"])
+        text = table.get(key, SETUP_I18N["en"].get(key, key))
+        return text.format(**kwargs) if kwargs else text
+
+    def _toggle_ui_language(self):
+        self.ui_lang = "en" if self.ui_lang == "ko" else "ko"
+        self._apply_ui_language()
+        self._refresh_binary_status()
+        self._update_readiness_pills()
+
+    def _adjust_font_size(self, delta: int):
+        new_delta = max(-1, min(4, self.font_delta + delta))
+        if new_delta == self.font_delta:
+            return
+        self.font_delta = new_delta
+        self._setup_styles()
+        self._apply_font_size()
+
+    def _apply_font_size(self):
+        base = 9 + self.font_delta
+        small = 8 + self.font_delta
+        for w in (
+            getattr(self, "lbl_setup_prefix", None),
+            getattr(self, "lbl_val_key", None),
+            getattr(self, "lbl_val_model", None),
+            getattr(self, "lbl_bin_status", None),
+            getattr(self, "lbl_svc_status", None),
+        ):
+            if w is not None and w.winfo_exists():
+                bold = "bold" if w is not getattr(self, "lbl_val_model", None) else ""
+                w.configure(font=("Segoe UI", base, bold) if bold else ("Segoe UI", base))
+        for pill in (
+            getattr(self, "lbl_pill_local", None),
+            getattr(self, "lbl_pill_gemini", None),
+            getattr(self, "lbl_pill_cloudflare", None),
+        ):
+            if pill is not None and pill.winfo_exists():
+                pill.configure(font=("Segoe UI", small, "bold"))
+        for entry in (
+            getattr(self, "entry_church_name", None),
+            getattr(self, "entry_short_name", None),
+            getattr(self, "entry_hostname", None),
+            getattr(self, "entry_public_url", None),
+        ):
+            if entry is not None and entry.winfo_exists():
+                entry.configure(font=("Segoe UI", base))
+        for mono_entry in (
+            getattr(self, "entry_operator_password", None),
+            getattr(self, "entry_tunnel_token", None),
+            getattr(self, "entry_key", None),
+        ):
+            if mono_entry is not None and mono_entry.winfo_exists():
+                mono_entry.configure(font=("Consolas", base))
+
+    def _generate_qr_codes(self):
+        church_name = self.entry_church_name.get().strip() or "Starkville Korean Church"
+        short_name = self.entry_short_name.get().strip() or "SKC"
+        hostname = self.entry_hostname.get().strip() or "skc"
+        port_num = int(self.current_network.get("port", 8080))
+        public_url = self.entry_public_url.get().strip() if hasattr(self, "entry_public_url") else ""
+        logo_rel_path = str(self.current_church.get("logo", "branding/church-logo.png") or "")
+        try:
+            res = export_qr_assets(
+                self.app_root,
+                hostname,
+                port_num,
+                church_name,
+                short_name=short_name,
+                public_url=public_url,
+                logo_rel_path=logo_rel_path,
+            )
+        except (OSError, ValueError, ImportError) as exc:
+            messagebox.showerror(self._t("qr_err_title"), self._t("qr_err_msg", err=exc))
+            return
+
+        pub_line = (
+            f"\n• Public PNG: {res['public_named_png'].name} ({res['public_url']})"
+            if res.get("public_named_png")
+            else ""
+        )
+        open_dir = messagebox.askyesno(
+            self._t("qr_title"),
+            self._t(
+                "qr_msg",
+                local_url=res["local_url"],
+                local_named=res["local_named_png"].name,
+                local_png=res["local_png"].name,
+                poster=res["poster"].name,
+                pub_line=pub_line,
+            ),
+        )
+        if open_dir:
+            try:
+                os.startfile(str(self.app_root))
+            except Exception:
+                webbrowser.open(res["poster"].as_uri())
+
     def _setup_styles(self):
+        d = getattr(self, "font_delta", 1)
+        base = 9 + d
+        small = 8 + d
         style = ttk.Style()
         style.theme_use("clam")
 
         style.configure("TFrame", background=COLOR_BG)
         style.configure("Card.TFrame", background=COLOR_CARD_BG, relief="solid", borderwidth=1)
+        style.configure("TButton", font=("Segoe UI", base))
         style.configure(
             "Header.TLabel",
             background=COLOR_NAVY,
             foreground="#ffffff",
-            font=("Segoe UI", 15, "bold"),
+            font=("Segoe UI", 15 + d, "bold"),
             padding=(14, 10, 14, 2),
         )
         style.configure(
             "SubHeader.TLabel",
             background=COLOR_NAVY,
             foreground="#d9e2ec",
-            font=("Segoe UI", 9),
+            font=("Segoe UI", base),
             padding=(14, 0, 14, 10),
         )
         style.configure(
             "SectionTitle.TLabel",
             background=COLOR_CARD_BG,
             foreground=COLOR_NAVY,
-            font=("Segoe UI", 10, "bold"),
+            font=("Segoe UI", 10 + d, "bold"),
         )
         style.configure(
             "FieldLabel.TLabel",
             background=COLOR_CARD_BG,
             foreground=COLOR_TEXT_MAIN,
-            font=("Segoe UI", 9, "bold"),
+            font=("Segoe UI", base, "bold"),
         )
         style.configure(
             "Muted.TLabel",
             background=COLOR_CARD_BG,
             foreground=COLOR_TEXT_MUTED,
-            font=("Segoe UI", 8),
+            font=("Segoe UI", small),
         )
         style.configure(
             "Action.TButton",
-            font=("Segoe UI", 9, "bold"),
+            font=("Segoe UI", base, "bold"),
             padding=4,
         )
         style.configure(
             "Primary.TButton",
             background=COLOR_NAVY,
             foreground="#ffffff",
-            font=("Segoe UI", 10, "bold"),
+            font=("Segoe UI", 10 + d, "bold"),
             padding=(12, 6),
         )
         style.map(
@@ -205,12 +500,41 @@ class SetupApp:
         # ── 1. Top Header Banner ──────────────────────────────────────────────
         f_hdr = tk.Frame(self.root, bg=COLOR_NAVY)
         f_hdr.pack(fill="x")
-        ttk.Label(f_hdr, text="Live Translation Setup", style="Header.TLabel").pack(anchor="w")
-        ttk.Label(
-            f_hdr,
+        f_hdr_left = tk.Frame(f_hdr, bg=COLOR_NAVY)
+        f_hdr_left.pack(side="left", fill="x", expand=True)
+        self.lbl_hdr_title = ttk.Label(f_hdr_left, text="Live Translation Setup", style="Header.TLabel")
+        self.lbl_hdr_title.pack(anchor="w")
+        self.lbl_hdr_sub = ttk.Label(
+            f_hdr_left,
             text="Configure church identity, Google Gemini API credentials, and local Wi-Fi access. Public HTTPS is optional.",
             style="SubHeader.TLabel",
-        ).pack(anchor="w")
+        )
+        self.lbl_hdr_sub.pack(anchor="w")
+        f_hdr_right = tk.Frame(f_hdr, bg=COLOR_NAVY)
+        f_hdr_right.pack(side="right", padx=14, pady=12)
+        self.btn_font_dec = ttk.Button(
+            f_hdr_right,
+            text="A-",
+            width=3,
+            command=lambda: self._adjust_font_size(-1),
+            style="Action.TButton",
+        )
+        self.btn_font_dec.pack(side="left", padx=(0, 3))
+        self.btn_font_inc = ttk.Button(
+            f_hdr_right,
+            text="A+",
+            width=3,
+            command=lambda: self._adjust_font_size(1),
+            style="Action.TButton",
+        )
+        self.btn_font_inc.pack(side="left", padx=(0, 8))
+        self.btn_lang_toggle = ttk.Button(
+            f_hdr_right,
+            text="🌐 한국어",
+            command=self._toggle_ui_language,
+            style="Action.TButton",
+        )
+        self.btn_lang_toggle.pack(side="left")
 
         # ── 2. Fixed Bottom Action & Readiness Bar ────────────────────────────
         bottom_frame = tk.Frame(self.root, bg="#eaedf1", bd=1, relief="solid", highlightbackground=COLOR_BORDER)
@@ -222,7 +546,8 @@ class SetupApp:
         # Setup Readiness (Left side of footer)
         f_readiness = tk.Frame(p_bottom, bg="#eaedf1")
         f_readiness.pack(side="left", fill="y")
-        tk.Label(f_readiness, text="SETUP:", font=("Segoe UI", 9, "bold"), bg="#eaedf1", fg=COLOR_NAVY).pack(side="left", padx=(0, 8))
+        self.lbl_setup_prefix = tk.Label(f_readiness, text="SETUP:", font=("Segoe UI", 9, "bold"), bg="#eaedf1", fg=COLOR_NAVY)
+        self.lbl_setup_prefix.pack(side="left", padx=(0, 8))
 
         self.lbl_pill_local = tk.Label(f_readiness, text="🟢 Local Network", font=("Segoe UI", 8, "bold"), bg="#dcfce7", fg=COLOR_SUCCESS, padx=6, pady=2, bd=1, relief="solid")
         self.lbl_pill_local.pack(side="left", padx=4)
@@ -236,8 +561,8 @@ class SetupApp:
         f_actions = tk.Frame(p_bottom, bg="#eaedf1")
         f_actions.pack(side="right")
 
-        btn_cancel = ttk.Button(f_actions, text="Cancel / Exit", command=self.root.destroy)
-        btn_cancel.pack(side="left", padx=6)
+        self.btn_cancel = ttk.Button(f_actions, text="Cancel / Exit", command=self.root.destroy)
+        self.btn_cancel.pack(side="left", padx=6)
 
         self.btn_save = ttk.Button(
             f_actions,
@@ -273,12 +598,14 @@ class SetupApp:
         p_church = tk.Frame(card_church, bg=COLOR_CARD_BG, padx=14, pady=12)
         p_church.pack(fill="both", expand=True)
 
-        ttk.Label(p_church, text="1. CHURCH & LOCAL NETWORK", style="SectionTitle.TLabel").pack(anchor="w", pady=(0, 8))
+        self.lbl_card1_title = ttk.Label(p_church, text="1. CHURCH & LOCAL NETWORK", style="SectionTitle.TLabel")
+        self.lbl_card1_title.pack(anchor="w", pady=(0, 8))
 
         # Church Name
         f_name = tk.Frame(p_church, bg=COLOR_CARD_BG)
         f_name.pack(fill="x", pady=3)
-        ttk.Label(f_name, text="Church Name:", width=13, anchor="w", style="FieldLabel.TLabel").pack(side="left")
+        self.lbl_church_name = ttk.Label(f_name, text="Church Name:", width=14, anchor="w", style="FieldLabel.TLabel")
+        self.lbl_church_name.pack(side="left")
         self.entry_church_name = ttk.Entry(f_name, font=("Segoe UI", 9))
         self.entry_church_name.insert(0, self.current_church.get("name", "Starkville Korean Church"))
         self.entry_church_name.pack(side="left", fill="x", expand=True)
@@ -286,43 +613,49 @@ class SetupApp:
         # Short Name
         f_sname = tk.Frame(p_church, bg=COLOR_CARD_BG)
         f_sname.pack(fill="x", pady=3)
-        ttk.Label(f_sname, text="Short Name:", width=13, anchor="w", style="FieldLabel.TLabel").pack(side="left")
+        self.lbl_short_name = ttk.Label(f_sname, text="Short Name:", width=14, anchor="w", style="FieldLabel.TLabel")
+        self.lbl_short_name.pack(side="left")
         self.entry_short_name = ttk.Entry(f_sname, font=("Segoe UI", 9), width=12)
         self.entry_short_name.insert(0, self.current_church.get("short_name", "SKC"))
         self.entry_short_name.pack(side="left")
-        ttk.Label(f_sname, text="(compact mobile header)", style="Muted.TLabel").pack(side="left", padx=6)
+        self.lbl_hint_short_name = ttk.Label(f_sname, text="(compact mobile header)", style="Muted.TLabel")
+        self.lbl_hint_short_name.pack(side="left", padx=6)
 
         # Local Hostname & Port
         f_host = tk.Frame(p_church, bg=COLOR_CARD_BG)
         f_host.pack(fill="x", pady=3)
-        ttk.Label(f_host, text="Local URL:", width=13, anchor="w", style="FieldLabel.TLabel").pack(side="left")
+        self.lbl_local_url = ttk.Label(f_host, text="Local URL:", width=14, anchor="w", style="FieldLabel.TLabel")
+        self.lbl_local_url.pack(side="left")
         ttk.Label(f_host, text="http://", style="Muted.TLabel").pack(side="left")
         self.entry_hostname = ttk.Entry(f_host, font=("Segoe UI", 9), width=12)
         self.entry_hostname.insert(0, self.current_network.get("hostname", "skc"))
         self.entry_hostname.bind("<KeyRelease>", lambda event: self._update_readiness_pills())
         self.entry_hostname.pack(side="left", padx=2)
         port_num = self.current_network.get("port", 8080)
-        port_suffix = f".local:{port_num}" if port_num != 80 else ".local"
-        ttk.Label(f_host, text=port_suffix, style="FieldLabel.TLabel").pack(side="left")
-        ttk.Label(f_host, text=f"(e.g. skc → http://skc{port_suffix})", style="Muted.TLabel").pack(side="left", padx=6)
+        self._port_suffix = f".local:{port_num}" if port_num != 80 else ".local"
+        ttk.Label(f_host, text=self._port_suffix, style="FieldLabel.TLabel").pack(side="left")
+        self.lbl_hint_local_url = ttk.Label(f_host, text=f"(e.g. skc -> http://skc{self._port_suffix})", style="Muted.TLabel")
+        self.lbl_hint_local_url.pack(side="left", padx=6)
 
         # Church Logo
         f_logo = tk.Frame(p_church, bg=COLOR_CARD_BG)
         f_logo.pack(fill="x", pady=3)
-        ttk.Label(f_logo, text="Church Logo:", width=13, anchor="w", style="FieldLabel.TLabel").pack(side="left")
+        self.lbl_logo = ttk.Label(f_logo, text="Church Logo:", width=14, anchor="w", style="FieldLabel.TLabel")
+        self.lbl_logo.pack(side="left")
         self.lbl_logo_path = ttk.Label(
             f_logo,
             text=self.current_church.get("logo", "branding/church-logo.png"),
             style="Muted.TLabel",
         )
         self.lbl_logo_path.pack(side="left", fill="x", expand=True, padx=4)
-        btn_logo = ttk.Button(f_logo, text="Choose Logo...", command=self._choose_logo)
-        btn_logo.pack(side="right")
+        self.btn_logo = ttk.Button(f_logo, text="Choose Logo...", command=self._choose_logo)
+        self.btn_logo.pack(side="right")
 
         # Operator Password
         f_pass = tk.Frame(p_church, bg=COLOR_CARD_BG)
         f_pass.pack(fill="x", pady=3)
-        ttk.Label(f_pass, text="Operator Pass:", width=13, anchor="w", style="FieldLabel.TLabel").pack(side="left")
+        self.lbl_pass = ttk.Label(f_pass, text="Operator Pass:", width=14, anchor="w", style="FieldLabel.TLabel")
+        self.lbl_pass.pack(side="left")
         self.entry_operator_password = ttk.Entry(f_pass, font=("Consolas", 9), show="•", width=14)
         self.entry_operator_password.insert(0, self.existing_password)
         self.entry_operator_password.pack(side="left", padx=(0, 4))
@@ -332,17 +665,39 @@ class SetupApp:
         def _toggle_pass_visibility():
             self.is_pass_visible = not self.is_pass_visible
             self.entry_operator_password.configure(show="" if self.is_pass_visible else "•")
-            btn_show_pass.configure(text="Hide" if self.is_pass_visible else "Show")
+            self.btn_show_pass.configure(text=self._t("btn_hide" if self.is_pass_visible else "btn_show"))
 
-        btn_show_pass = ttk.Button(f_pass, text="Show", width=5, command=_toggle_pass_visibility)
-        btn_show_pass.pack(side="left", padx=2)
-        ttk.Label(f_pass, text="(optional)", style="Muted.TLabel").pack(side="left", padx=4)
+        self.btn_show_pass = ttk.Button(f_pass, text="Show", width=6, command=_toggle_pass_visibility)
+        self.btn_show_pass.pack(side="left", padx=2)
+        self.lbl_hint_optional = ttk.Label(f_pass, text="(optional)", style="Muted.TLabel")
+        self.lbl_hint_optional.pack(side="left", padx=4)
         self.lbl_password_help = ttk.Label(
             p_church, text="Protects the local operator console. Leave empty to skip login. Public HTTPS blocks operator access.",
             style="Muted.TLabel", wraplength=420, justify="left",
         )
-        self.lbl_password_help.pack(fill="x", pady=(0, 3))
-        p_church.bind("<Configure>", lambda event: self.lbl_password_help.configure(wraplength=max(100, event.width - 28)))
+        self.lbl_password_help.pack(fill="x", pady=(0, 6))
+
+        self.btn_gen_qr = ttk.Button(
+            p_church,
+            text="📷 Generate QR Code (PNG & Print Poster)",
+            command=self._generate_qr_codes,
+        )
+        self.btn_gen_qr.pack(fill="x", pady=(2, 2))
+        self.lbl_qr_help = ttk.Label(
+            p_church,
+            text=self._t("hint_qr"),
+            style="Muted.TLabel",
+            wraplength=420,
+            justify="left",
+        )
+        self.lbl_qr_help.pack(fill="x", pady=(0, 2))
+
+        def _wrap_church_hints(event):
+            width = max(100, event.width - 28)
+            self.lbl_password_help.configure(wraplength=width)
+            self.lbl_qr_help.configure(wraplength=width)
+
+        p_church.bind("<Configure>", _wrap_church_hints)
 
         # ── CARD 2: Google Gemini API (Top Right) ─────────────────────────────
         card_gemini = tk.Frame(content, bg=COLOR_CARD_BG, bd=1, relief="solid", highlightbackground=COLOR_BORDER)
@@ -351,23 +706,24 @@ class SetupApp:
         p_gemini = tk.Frame(card_gemini, bg=COLOR_CARD_BG, padx=14, pady=12)
         p_gemini.pack(fill="both", expand=True)
 
-        ttk.Label(p_gemini, text="2. GOOGLE GEMINI API", style="SectionTitle.TLabel").pack(anchor="w", pady=(0, 6))
+        self.lbl_card2_title = ttk.Label(p_gemini, text="2. GOOGLE GEMINI API", style="SectionTitle.TLabel")
+        self.lbl_card2_title.pack(anchor="w", pady=(0, 6))
 
         # External Links Row (Compact)
         f_links = tk.Frame(p_gemini, bg=COLOR_CARD_BG)
         f_links.pack(fill="x", pady=(0, 6))
-        btn_studio = ttk.Button(
+        self.btn_studio = ttk.Button(
             f_links,
             text="🌐 Open Google AI Studio",
             command=lambda: webbrowser.open("https://aistudio.google.com/app/apikey"),
         )
-        btn_studio.pack(side="left", padx=(0, 6))
-        btn_billing = ttk.Button(
+        self.btn_studio.pack(side="left", padx=(0, 6))
+        self.btn_billing = ttk.Button(
             f_links,
             text="💳 Billing Setup Guide",
             command=lambda: webbrowser.open("https://ai.google.dev/gemini-api/docs/billing"),
         )
-        btn_billing.pack(side="left")
+        self.btn_billing.pack(side="left")
 
         # API Key container (Single Row: LABEL | FIELD | ACTION)
         self.key_container = tk.Frame(p_gemini, bg=COLOR_CARD_BG)
@@ -384,7 +740,8 @@ class SetupApp:
 
         f_val_k = tk.Frame(self.val_box, bg="#f8fafc")
         f_val_k.pack(fill="x")
-        ttk.Label(f_val_k, text="API Key Status:", width=14, anchor="w", style="FieldLabel.TLabel").pack(side="left")
+        self.lbl_key_status_title = ttk.Label(f_val_k, text="API Key Status:", width=14, anchor="w", style="FieldLabel.TLabel")
+        self.lbl_key_status_title.pack(side="left")
         self.lbl_val_key = tk.Label(
             f_val_k,
             text="● Configured" if self.existing_key else "⚪ Key required",
@@ -397,7 +754,8 @@ class SetupApp:
 
         f_val_m = tk.Frame(self.val_box, bg="#f8fafc")
         f_val_m.pack(fill="x", pady=(2, 0))
-        ttk.Label(f_val_m, text="Model Target:", width=14, anchor="w", style="FieldLabel.TLabel").pack(side="left")
+        self.lbl_model_target_title = ttk.Label(f_val_m, text="Model Target:", width=14, anchor="w", style="FieldLabel.TLabel")
+        self.lbl_model_target_title.pack(side="left")
         self.lbl_val_model = tk.Label(
             f_val_m,
             text=f"● {self.configured_model}",
@@ -427,25 +785,27 @@ class SetupApp:
         self.btn_public_https.pack(fill="x", padx=12, pady=8)
         self.public_https_body = tk.Frame(card_tunnel, bg=COLOR_CARD_BG, padx=14, pady=10)
         p_tunnel = self.public_https_body
-        ttk.Label(
+        self.lbl_card3_desc = ttk.Label(
             p_tunnel,
             text="For a fixed public QR address: use your Cloudflare account, domain, and configured named tunnel.\nSkip this section for local Wi-Fi use.",
             style="Muted.TLabel",
-        ).pack(anchor="w", pady=(0, 6))
+        )
+        self.lbl_card3_desc.pack(anchor="w", pady=(0, 6))
 
         f_tunnel_hdr = tk.Frame(p_tunnel, bg=COLOR_CARD_BG)
         f_tunnel_hdr.pack(fill="x", pady=(0, 6))
-        btn_cf_dash = ttk.Button(
+        self.btn_cf_dash = ttk.Button(
             f_tunnel_hdr,
             text="🌐 Open Cloudflare Zero Trust (Get Token)",
             command=lambda: webbrowser.open("https://one.dash.cloudflare.com/"),
         )
-        btn_cf_dash.pack(side="right")
+        self.btn_cf_dash.pack(side="right")
 
         # Row 1: Public URL
         f_puburl = tk.Frame(p_tunnel, bg=COLOR_CARD_BG)
         f_puburl.pack(fill="x", pady=2)
-        ttk.Label(f_puburl, text="Public URL:", width=16, anchor="w", style="FieldLabel.TLabel").pack(side="left")
+        self.lbl_pub_url = ttk.Label(f_puburl, text="Public URL:", width=16, anchor="w", style="FieldLabel.TLabel")
+        self.lbl_pub_url.pack(side="left")
         self.entry_public_url = ttk.Entry(f_puburl, font=("Segoe UI", 9))
         self.entry_public_url.insert(0, self.current_network.get("public_url", ""))
         self.entry_public_url.bind("<KeyRelease>", lambda event: self._update_readiness_pills())
@@ -454,7 +814,8 @@ class SetupApp:
         # Row 2: Tunnel Binary Status + Download
         f_bin = tk.Frame(p_tunnel, bg=COLOR_CARD_BG)
         f_bin.pack(fill="x", pady=3)
-        ttk.Label(f_bin, text="Tunnel Binary:", width=16, anchor="w", style="FieldLabel.TLabel").pack(side="left")
+        self.lbl_bin_title = ttk.Label(f_bin, text="Tunnel Binary:", width=16, anchor="w", style="FieldLabel.TLabel")
+        self.lbl_bin_title.pack(side="left")
         self.lbl_bin_status = tk.Label(f_bin, text="Checking...", font=("Segoe UI", 9, "bold"), bg=COLOR_CARD_BG, fg=COLOR_TEXT_MUTED)
         self.lbl_bin_status.pack(side="left", padx=4)
         self.btn_download_cf = ttk.Button(f_bin, text="⬇️ Download cloudflared.exe", command=self._start_download_cloudflared)
@@ -463,7 +824,8 @@ class SetupApp:
         # Row 3: Service Status + Refresh
         f_svc = tk.Frame(p_tunnel, bg=COLOR_CARD_BG)
         f_svc.pack(fill="x", pady=3)
-        ttk.Label(f_svc, text="Windows Service:", width=16, anchor="w", style="FieldLabel.TLabel").pack(side="left")
+        self.lbl_svc_title = ttk.Label(f_svc, text="Windows Service:", width=16, anchor="w", style="FieldLabel.TLabel")
+        self.lbl_svc_title.pack(side="left")
         self.lbl_svc_status = tk.Label(f_svc, text="Checking...", font=("Segoe UI", 9, "bold"), bg=COLOR_CARD_BG, fg=COLOR_TEXT_MUTED)
         self.lbl_svc_status.pack(side="left", padx=4)
         self.btn_refresh_svc = ttk.Button(f_svc, text="🔄 Refresh", width=10, command=self._refresh_service_status)
@@ -472,28 +834,84 @@ class SetupApp:
         # Row 4: Tunnel Token + Start / Install
         f_tok = tk.Frame(p_tunnel, bg=COLOR_CARD_BG)
         f_tok.pack(fill="x", pady=3)
-        ttk.Label(f_tok, text="Tunnel Token:", width=16, anchor="w", style="FieldLabel.TLabel").pack(side="left")
+        self.lbl_tok_title = ttk.Label(f_tok, text="Tunnel Token:", width=16, anchor="w", style="FieldLabel.TLabel")
+        self.lbl_tok_title.pack(side="left")
         self.entry_tunnel_token = ttk.Entry(f_tok, font=("Consolas", 9), show="•")
         self.entry_tunnel_token.bind("<KeyRelease>", lambda event: self._update_readiness_pills())
         self.entry_tunnel_token.pack(side="left", fill="x", expand=True, padx=(0, 8))
-        btn_install_svc = ttk.Button(f_tok, text="⚙️ Start / Install Service", command=self._start_or_install_service)
-        btn_install_svc.pack(side="right")
+        self.btn_install_svc = ttk.Button(f_tok, text="⚙️ Start / Install Service", command=self._start_or_install_service)
+        self.btn_install_svc.pack(side="right")
 
-        ttk.Label(
+        self.lbl_tunnel_help = ttk.Label(
             p_tunnel,
-            text="• To get your Token: Open Cloudflare Zero Trust ➔ Networks ➔ Tunnels ➔ Configure ➔ Copy token string.\n• Token is saved locally to C:\\ProgramData\\cloudflared\\token. cloudflared.exe runs directly from this folder.",
+            text="• To get your Token: Open Cloudflare Zero Trust -> Networks -> Tunnels -> Configure -> Copy token string.\n• Token is saved locally to C:\\ProgramData\\cloudflared\\token. cloudflared.exe runs directly from this folder.",
             style="Muted.TLabel",
-        ).pack(anchor="w", pady=(2, 0))
+        )
+        self.lbl_tunnel_help.pack(anchor="w", pady=(2, 0))
+
+    def _apply_ui_language(self):
+        self.root.title(self._t("win_title"))
+        self.lbl_hdr_title.configure(text=self._t("hdr_title"))
+        self.lbl_hdr_sub.configure(text=self._t("hdr_sub"))
+        self.btn_lang_toggle.configure(text=self._t("lang_btn"))
+        self.lbl_setup_prefix.configure(text=self._t("setup_lbl"))
+        self.btn_cancel.configure(text=self._t("btn_cancel"))
+        self.btn_save.configure(text=self._t("btn_save"))
+
+        self.lbl_card1_title.configure(text=self._t("card1_title"))
+        self.lbl_church_name.configure(text=self._t("lbl_church_name"))
+        self.lbl_short_name.configure(text=self._t("lbl_short_name"))
+        self.lbl_hint_short_name.configure(text=self._t("hint_short_name"))
+        self.lbl_local_url.configure(text=self._t("lbl_local_url"))
+        self.lbl_hint_local_url.configure(text=self._t("hint_local_url", suffix=self._port_suffix))
+        self.lbl_logo.configure(text=self._t("lbl_logo"))
+        self.btn_logo.configure(text=self._t("btn_logo"))
+        self.lbl_pass.configure(text=self._t("lbl_pass"))
+        self.btn_show_pass.configure(text=self._t("btn_hide" if self.is_pass_visible else "btn_show"))
+        self.lbl_hint_optional.configure(text=self._t("hint_optional"))
+        self.lbl_password_help.configure(text=self._t("hint_pass"))
+        self.btn_gen_qr.configure(text=self._t("btn_gen_qr"))
+        self.lbl_qr_help.configure(text=self._t("hint_qr"))
+
+        self.lbl_card2_title.configure(text=self._t("card2_title"))
+        self.btn_studio.configure(text=self._t("btn_studio"))
+        self.btn_billing.configure(text=self._t("btn_billing"))
+        self.lbl_key_status_title.configure(text=self._t("lbl_key_status"))
+        if not self.testing and not self.validation_passed:
+            self.lbl_val_key.configure(text=self._t("key_configured" if self.existing_key else "key_required"))
+        self.lbl_model_target_title.configure(text=self._t("lbl_model_target"))
+        self.btn_test.configure(text=self._t("btn_test"))
+
+        self.btn_public_https.configure(text=self._t("card3_expanded" if self._public_https_expanded else "card3_collapsed"))
+        self.lbl_card3_desc.configure(text=self._t("card3_desc"))
+        self.btn_cf_dash.configure(text=self._t("btn_cf_dash"))
+        self.lbl_pub_url.configure(text=self._t("lbl_pub_url"))
+        self.lbl_bin_title.configure(text=self._t("lbl_bin"))
+        self.lbl_svc_title.configure(text=self._t("lbl_svc"))
+        self.btn_refresh_svc.configure(text=self._t("btn_refresh"))
+        self.lbl_tok_title.configure(text=self._t("lbl_tok"))
+        self.btn_install_svc.configure(text=self._t("btn_install_svc"))
+        self.lbl_tunnel_help.configure(text=self._t("tunnel_help"))
+        if hasattr(self, "lbl_api_key_field") and self.lbl_api_key_field.winfo_exists():
+            self.lbl_api_key_field.configure(text=self._t("lbl_api_key"))
+        if hasattr(self, "btn_replace_key") and self.btn_replace_key.winfo_exists():
+            self.btn_replace_key.configure(text=self._t("btn_replace_key"))
+        if hasattr(self, "btn_show_key") and self.btn_show_key.winfo_exists():
+            self.btn_show_key.configure(text=self._t("btn_hide" if getattr(self, "is_key_visible", False) else "btn_show"))
+        if hasattr(self, "btn_paste_key") and self.btn_paste_key.winfo_exists():
+            self.btn_paste_key.configure(text=self._t("btn_paste"))
+        if hasattr(self, "btn_cancel_replace") and self.btn_cancel_replace.winfo_exists():
+            self.btn_cancel_replace.configure(text=self._t("btn_cancel_small"))
 
     def _toggle_public_https(self):
         self._public_https_expanded = not self._public_https_expanded
         if self._public_https_expanded:
             self.public_https_body.pack(fill="both", expand=True)
-            self.btn_public_https.configure(text="▾ 3. PUBLIC HTTPS (Advanced)")
+            self.btn_public_https.configure(text=self._t("card3_expanded"))
             self._refresh_service_status()
         else:
             self.public_https_body.pack_forget()
-            self.btn_public_https.configure(text="▸ 3. PUBLIC HTTPS (Advanced)")
+            self.btn_public_https.configure(text=self._t("card3_collapsed"))
 
     def _scroll_content(self, event):
         if self.content_canvas.yview() != (0.0, 1.0):
@@ -506,7 +924,8 @@ class SetupApp:
         f_row = tk.Frame(self.key_container, bg=COLOR_CARD_BG)
         f_row.pack(fill="x", pady=2)
 
-        ttk.Label(f_row, text="API Key:", width=14, anchor="w", style="FieldLabel.TLabel").pack(side="left")
+        self.lbl_api_key_field = ttk.Label(f_row, text=self._t("lbl_api_key"), width=14, anchor="w", style="FieldLabel.TLabel")
+        self.lbl_api_key_field.pack(side="left")
         masked = mask_api_key(self.existing_key)
         lbl_masked = tk.Label(
             f_row,
@@ -521,8 +940,8 @@ class SetupApp:
         )
         lbl_masked.pack(side="left", fill="x", expand=True, padx=(0, 6))
 
-        btn_replace = ttk.Button(f_row, text="Replace Key...", command=self._render_new_key_view)
-        btn_replace.pack(side="right")
+        self.btn_replace_key = ttk.Button(f_row, text=self._t("btn_replace_key"), command=self._render_new_key_view)
+        self.btn_replace_key.pack(side="right")
 
     def _render_new_key_view(self):
         for w in self.key_container.winfo_children():
@@ -531,7 +950,8 @@ class SetupApp:
         f_entry = tk.Frame(self.key_container, bg=COLOR_CARD_BG)
         f_entry.pack(fill="x", pady=2)
 
-        ttk.Label(f_entry, text="API Key:", width=14, anchor="w", style="FieldLabel.TLabel").pack(side="left")
+        self.lbl_api_key_field = ttk.Label(f_entry, text=self._t("lbl_api_key"), width=14, anchor="w", style="FieldLabel.TLabel")
+        self.lbl_api_key_field.pack(side="left")
         self.entry_key = ttk.Entry(f_entry, font=("Consolas", 9), show="•")
         self.entry_key.bind("<KeyRelease>", self._on_key_changed)
         self.entry_key.pack(side="left", fill="x", expand=True, padx=(0, 4))
@@ -541,10 +961,10 @@ class SetupApp:
         def _toggle_visibility():
             self.is_key_visible = not self.is_key_visible
             self.entry_key.configure(show="" if self.is_key_visible else "•")
-            btn_show.configure(text="Hide" if self.is_key_visible else "Show")
+            self.btn_show_key.configure(text=self._t("btn_hide" if self.is_key_visible else "btn_show"))
 
-        btn_show = ttk.Button(f_entry, text="Show", width=5, command=_toggle_visibility)
-        btn_show.pack(side="left", padx=2)
+        self.btn_show_key = ttk.Button(f_entry, text=self._t("btn_show"), width=6, command=_toggle_visibility)
+        self.btn_show_key.pack(side="left", padx=2)
 
         def _paste_clipboard():
             try:
@@ -556,17 +976,17 @@ class SetupApp:
             except Exception:
                 pass
 
-        btn_paste = ttk.Button(f_entry, text="Paste", width=5, command=_paste_clipboard)
-        btn_paste.pack(side="left", padx=2)
+        self.btn_paste_key = ttk.Button(f_entry, text=self._t("btn_paste"), width=6, command=_paste_clipboard)
+        self.btn_paste_key.pack(side="left", padx=2)
 
         if self.existing_key:
-            btn_cancel_replace = ttk.Button(
+            self.btn_cancel_replace = ttk.Button(
                 f_entry,
-                text="Cancel",
+                text=self._t("btn_cancel_small"),
                 width=6,
                 command=self._render_existing_key_view,
             )
-            btn_cancel_replace.pack(side="left", padx=2)
+            self.btn_cancel_replace.pack(side="left", padx=2)
 
     def _on_key_changed(self, event=None):
         self.validation_passed = False
@@ -692,23 +1112,23 @@ class SetupApp:
                 size_str = ""
             if found.resolve() == local_path.resolve():
                 self.lbl_bin_status.configure(
-                    text=f"🟢 Present in software folder{size_str}",
+                    text=self._t("bin_present", size=size_str),
                     fg=COLOR_SUCCESS,
                 )
             else:
                 self.lbl_bin_status.configure(
-                    text=f"🟢 Found in {found.parent.name}{size_str}",
+                    text=self._t("bin_found", parent=found.parent.name, size=size_str),
                     fg=COLOR_SUCCESS,
                 )
             if hasattr(self, "btn_download_cf"):
-                self.btn_download_cf.configure(text="🔄 Re-download Binary", state="normal")
+                self.btn_download_cf.configure(text=self._t("btn_redownload"), state="normal")
         else:
             self.lbl_bin_status.configure(
-                text="⚪ Not Found (Required for Public HTTPS)",
+                text=self._t("bin_missing"),
                 fg=COLOR_ERROR,
             )
             if hasattr(self, "btn_download_cf"):
-                self.btn_download_cf.configure(text="⬇️ Download cloudflared.exe", state="normal")
+                self.btn_download_cf.configure(text=self._t("btn_download"), state="normal")
 
     def _start_download_cloudflared(self):
         if getattr(self, "is_downloading_cf", False):
@@ -816,11 +1236,11 @@ class SetupApp:
         self._refresh_binary_status()
         self._cloudflared_state = state
         if state == "running":
-            self.lbl_svc_status.configure(text="🟢 RUNNING (Active)", fg=COLOR_SUCCESS)
+            self.lbl_svc_status.configure(text=self._t("svc_running"), fg=COLOR_SUCCESS)
         elif state == "stopped":
-            self.lbl_svc_status.configure(text="🟡 STOPPED (Installed, not running)", fg=COLOR_GOLD)
+            self.lbl_svc_status.configure(text=self._t("svc_stopped"), fg=COLOR_GOLD)
         elif state == "missing":
-            self.lbl_svc_status.configure(text="⚪ NOT INSTALLED", fg=COLOR_TEXT_MUTED)
+            self.lbl_svc_status.configure(text=self._t("svc_missing"), fg=COLOR_TEXT_MUTED)
         else:
             self.lbl_svc_status.configure(text=f"• {state.upper()}", fg=COLOR_TEXT_MUTED)
 
@@ -829,18 +1249,18 @@ class SetupApp:
     def _update_readiness_pills(self):
         # 1. Local Network readiness
         if hasattr(self, "entry_hostname") and self.entry_hostname.get().strip():
-            self.lbl_pill_local.configure(text="🟢 Local URL set", bg="#dcfce7", fg=COLOR_SUCCESS)
+            self.lbl_pill_local.configure(text=self._t("pill_local_set"), bg="#dcfce7", fg=COLOR_SUCCESS)
         else:
-            self.lbl_pill_local.configure(text="⚪ Local URL required", bg="#f1f5f9", fg=COLOR_TEXT_MUTED)
+            self.lbl_pill_local.configure(text=self._t("pill_local_req"), bg="#f1f5f9", fg=COLOR_TEXT_MUTED)
 
         # 2. Gemini readiness
         active_key = self._get_active_key()
         if self.validation_passed:
-            self.lbl_pill_gemini.configure(text="🟢 Gemini verified", bg="#dcfce7", fg=COLOR_SUCCESS)
+            self.lbl_pill_gemini.configure(text=self._t("pill_gem_ok"), bg="#dcfce7", fg=COLOR_SUCCESS)
         elif active_key:
-            self.lbl_pill_gemini.configure(text="🟡 API key set", bg="#fef9c3", fg=COLOR_GOLD)
+            self.lbl_pill_gemini.configure(text=self._t("pill_gem_set"), bg="#fef9c3", fg=COLOR_GOLD)
         else:
-            self.lbl_pill_gemini.configure(text="⚪ API key required", bg="#f1f5f9", fg=COLOR_TEXT_MUTED)
+            self.lbl_pill_gemini.configure(text=self._t("pill_gem_req"), bg="#f1f5f9", fg=COLOR_TEXT_MUTED)
 
         # 3. Cloudflare readiness
         public_url = self.entry_public_url.get().strip() if hasattr(self, "entry_public_url") else ""
@@ -852,11 +1272,11 @@ class SetupApp:
             return
         self.lbl_pill_cloudflare.pack(side="left", padx=4)
         if state == "running":
-            self.lbl_pill_cloudflare.configure(text="🟢 Tunnel running", bg="#dcfce7", fg=COLOR_SUCCESS)
+            self.lbl_pill_cloudflare.configure(text=self._t("pill_cf_run"), bg="#dcfce7", fg=COLOR_SUCCESS)
         elif not self._find_cloudflared():
-            self.lbl_pill_cloudflare.configure(text="🟡 Tunnel download needed", bg="#fef9c3", fg=COLOR_GOLD)
+            self.lbl_pill_cloudflare.configure(text=self._t("pill_cf_dl"), bg="#fef9c3", fg=COLOR_GOLD)
         else:
-            self.lbl_pill_cloudflare.configure(text="🟡 HTTPS configured", bg="#fef9c3", fg=COLOR_GOLD)
+            self.lbl_pill_cloudflare.configure(text=self._t("pill_cf_cfg"), bg="#fef9c3", fg=COLOR_GOLD)
 
     def _start_or_install_service(self):
         # 1. Verify binary exists or offer download
@@ -1008,10 +1428,24 @@ class SetupApp:
 
         # 5. Export the local QR after settings are saved, without requiring a server.
         port_num = int(self.current_network.get("port", 8080))
+        public_url = self.entry_public_url.get().strip() if hasattr(self, "entry_public_url") else ""
         qr_note = ""
         try:
-            local_url, png_path, poster_path = create_local_qr(self.app_root, hostname, port_num, church_name)
-            qr_note = f"• Local URL: {local_url}\n• QR image: {png_path.name}\n• Print poster: {poster_path.name}\n"
+            qr_res = export_qr_assets(
+                self.app_root,
+                hostname,
+                port_num,
+                church_name,
+                short_name=short_name,
+                public_url=public_url,
+            )
+            qr_note = (
+                f"• Local URL: {qr_res['local_url']}\n"
+                f"• QR image: {qr_res['local_png'].name} / {qr_res['local_named_png'].name}\n"
+                f"• Print poster: {qr_res['poster'].name}\n"
+            )
+            if qr_res.get("public_named_png"):
+                qr_note += f"• Public QR image: {qr_res['public_named_png'].name}\n"
         except (OSError, ValueError, ImportError) as exc:
             messagebox.showwarning(
                 "Local QR Export", f"Settings were saved, but the local QR files could not be created:\n{exc}\n\n"

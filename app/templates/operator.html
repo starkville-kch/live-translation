@@ -7,7 +7,7 @@
 <title>실시간 자막 번역 관리자 콘솔 — 스탁빌 한인 교회</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/css/operator.css{% if build_id %}?v={{ build_id }}{% endif %}">
 </head>
 <body data-default-ui-lang="{{ default_ui_lang | default('ko') }}">
@@ -150,6 +150,28 @@
         </button>
         <span class="tooltiptext" data-lang="ko" style="left:auto; right:0; margin-left:0;">서버 프로그램 전체를 종료합니다. 다시 사용하려면 바탕화면의 시작 파일을 실행해야 합니다.</span>
         <span class="tooltiptext" data-lang="en" style="left:auto; right:0; margin-left:0;">Terminates the server application entirely. Restart from the desktop launcher.</span>
+      </span>
+    </div>
+
+    <!-- Quick Folder Access (Transcripts & Audio Recordings) -->
+    <div style="margin-top: 8px; display: flex; align-items: center; gap: 8px;">
+      <span class="tooltip" style="flex: 1; border-bottom: none;">
+        <button type="button" id="btn-open-sessions-dir" class="secondary" style="width: 100%; font-size: 12px; font-weight: 600; padding: 6px 10px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;">
+          <span>📁</span>
+          <span data-lang="ko">번역·자막 폴더 열기</span>
+          <span data-lang="en">Open Transcripts Folder</span>
+        </button>
+        <span class="tooltiptext" data-lang="ko" style="left: 0; margin-left: 0; width: 240px;">저장된 예배 번역 자막 및 세션 요약 파일(logs/sessions)이 있는 폴더를 탐색기에서 엽니다.</span>
+        <span class="tooltiptext" data-lang="en" style="left: 0; margin-left: 0; width: 240px;">Opens the folder containing saved service transcripts and session summaries (logs/sessions) in File Explorer.</span>
+      </span>
+      <span class="tooltip tooltip-left" style="flex: 1; border-bottom: none;">
+        <button type="button" id="btn-open-recordings-dir" class="secondary" style="width: 100%; font-size: 12px; font-weight: 600; padding: 6px 10px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;">
+          <span>📁</span>
+          <span data-lang="ko">오디오 녹음 폴더 열기</span>
+          <span data-lang="en">Open Recordings Folder</span>
+        </button>
+        <span class="tooltiptext" data-lang="ko" style="left: auto; right: 0; margin-left: 0; width: 240px;">백업용으로 자동 저장된 주간 MP3 오디오 녹음 파일(logs/recordings/current_week) 폴더를 엽니다.</span>
+        <span class="tooltiptext" data-lang="en" style="left: auto; right: 0; margin-left: 0; width: 240px;">Opens the folder containing automatic weekly MP3 audio backup recordings (logs/recordings/current_week).</span>
       </span>
     </div>
 

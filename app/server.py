@@ -60,6 +60,7 @@ import asyncio
 import io
 import json
 import socket
+import os
 import sys
 import time
 from contextlib import asynccontextmanager
@@ -312,152 +313,14 @@ def _get_active_attendee_share_url() -> tuple[str, str]:
 
 
 
-def _draw_globe_badge_icon(draw, cx: float, cy: float, r: float, color: tuple) -> None:
-    """Simple globe glyph (meridian + equator) for the Public HTTPS badge."""
-    lw = max(1, int(r * 0.2))
-    draw.ellipse([cx - r, cy - r, cx + r, cy + r], outline=color, width=lw)
-    draw.ellipse([cx - r * 0.45, cy - r, cx + r * 0.45, cy + r], outline=color, width=lw)
-    draw.line([cx - r, cy, cx + r, cy], fill=color, width=lw)
-
-
-def _draw_signal_badge_icon(draw, cx: float, cy: float, r: float, color: tuple) -> None:
-    """Simple ascending signal-bars glyph for the Local Wi-Fi badge."""
-    bar_w = max(2, r * 0.34)
-    gap = bar_w * 0.45
-    heights = [r * 0.7, r * 1.15, r * 1.6]
-    total_w = bar_w * 3 + gap * 2
-    x0 = cx - total_w / 2
-    base_y = cy + r * 0.55
-    for i, h in enumerate(heights):
-        x1 = x0 + i * (bar_w + gap)
-        x2 = x1 + bar_w
-        y1 = base_y - h
-        radius = min(bar_w * 0.4, h * 0.4)
-        draw.rounded_rectangle([x1, y1, x2, base_y], radius=radius, fill=color)
-
-
 def _build_qr(url: str, network: str = "public") -> bytes:
-    from PIL import Image, ImageDraw
-    from qrcode.image.styledpil import StyledPilImage
-    from qrcode.image.styles.moduledrawers.pil import RoundedModuleDrawer
-    from qrcode.image.styles.colormasks import SolidFillColorMask
-
-    NAVY = (26, 42, 66)
-    GOLD = (184, 148, 69)
-
-    qr = qrcode.QRCode(
-        version=None,
-        error_correction=qrcode.constants.ERROR_CORRECT_Q,  # ~15% recovery is sufficient for a small logo
-        box_size=14,
-        border=2,
+    from app.qr_utils import build_branded_qr
+    return build_branded_qr(
+        url,
+        network=network,
+        app_root=get_app_root(),
+        logo_rel_path=str(church_cfg().get("logo", "branding/church-logo.png") or ""),
     )
-    qr.add_data(url)
-    qr.make(fit=True)
-
-    img = qr.make_image(
-        image_factory=StyledPilImage,
-        module_drawer=RoundedModuleDrawer(radius_ratio=0.6),
-        color_mask=SolidFillColorMask(back_color=(255, 255, 255), front_color=NAVY),
-    ).convert("RGBA")
-
-    # Recolor the 3 finder patterns by drawing gold squares directly over
-    # the known module coordinates — no pixel scanning / color matching needed.
-    # Recolor the 3 finder patterns with rounded corners
-    draw = ImageDraw.Draw(img)
-    bs, border, n = qr.box_size, qr.border, qr.modules_count
-    corner_radius = int(bs * 1.2)
-
-    for col, row in [(0, 0), (n - 7, 0), (0, n - 7)]:
-        x1 = (col + border) * bs
-        y1 = (row + border) * bs
-        x2 = x1 + 7 * bs
-        y2 = y1 + 7 * bs
-
-        # Clear the full square first — erases the navy modules underneath,
-        # including the corners the rounded gold square won't cover
-        draw.rectangle([x1, y1, x2, y2], fill=(255, 255, 255, 255))
-
-        # outer gold ring
-        draw.rounded_rectangle([x1, y1, x2, y2], radius=corner_radius, fill=GOLD)
-        # inner white ring
-        draw.rounded_rectangle(
-            [x1 + bs, y1 + bs, x1 + 6 * bs, y1 + 6 * bs],
-            radius=corner_radius * 0.7, fill=(255, 255, 255, 255),
-        )
-        # gold core
-        draw.rounded_rectangle(
-            [x1 + 2 * bs, y1 + 2 * bs, x1 + 5 * bs, y1 + 5 * bs],
-            radius=corner_radius * 0.4, fill=GOLD,
-        )
-
-    # Embed central logo — 5:4 (height:width) rounded rectangular buffer
-    logo_cfg = church_cfg().get("logo", "branding/church-logo.png")
-    custom_logo = get_app_root() / logo_cfg if logo_cfg else None
-    if custom_logo and custom_logo.exists():
-        logo_path = custom_logo
-    else:
-        logo_path = Path(__file__).parent / "pca-logo-white-small.webp"
-
-    if logo_path.exists():
-        logo = Image.open(logo_path).convert("RGBA")
-        w, h = img.size
-
-        logo_w = int(w * 0.20)
-        logo_h = int(logo_w * 6 / 5)
-        logo = logo.resize((logo_w, logo_h), Image.Resampling.LANCZOS)
-
-        cx, cy = w // 2, h // 2
-        logo_radius = int(logo_w * 0.25)   # tune to taste
-
-        # Quiet-zone buffer: white rounded rectangle, 20% padding around the logo
-        buf_half_w = logo_w // 2 + int(logo_w * 0.15)
-        buf_half_h = logo_h // 2 + int(logo_h * 0.15)
-        draw.rounded_rectangle(
-            [cx - buf_half_w, cy - buf_half_h, cx + buf_half_w, cy + buf_half_h],
-            radius=logo_radius, fill=(255, 255, 255, 255),
-        )
-
-        # Navy inner rounded rectangle so the white logo stands out
-        inner_half_w = logo_w // 2 + int(logo_w * 0.06)
-        inner_half_h = logo_h // 2 + int(logo_h * 0.06)
-        draw.rounded_rectangle(
-            [cx - inner_half_w, cy - inner_half_h, cx + inner_half_w, cy + inner_half_h],
-            radius=logo_radius * 0.8, fill=(*NAVY, 255),
-        )
-
-        img.paste(logo, (cx - logo_w // 2, cy - logo_h // 2), logo)
-
-        # Network-type badge: circle at the bottom-right corner of the logo
-        # buffer distinguishing the Public HTTPS QR (globe) from the Local
-        # Wi-Fi QR (signal bars). Navy fill + white glyph for contrast
-        # against the gold finder patterns. Placed tangent to the buffer's
-        # own edge so the badge (incl. its white ring) never touches real
-        # QR modules, while still overlapping the navy logo box corner for
-        # the familiar "notification badge" look.
-        badge_r = max(11, int(logo_w * 0.20))
-        ring_w = max(2, int(badge_r * 0.18))
-        badge_r_total = badge_r + ring_w
-        badge_cx = cx + buf_half_w - badge_r_total
-        badge_cy = cy + buf_half_h - badge_r_total
-        draw.ellipse(
-            [badge_cx - badge_r - ring_w, badge_cy - badge_r - ring_w,
-             badge_cx + badge_r + ring_w, badge_cy + badge_r + ring_w],
-            fill=(255, 255, 255, 255),
-        )
-        draw.ellipse(
-            [badge_cx - badge_r, badge_cy - badge_r, badge_cx + badge_r, badge_cy + badge_r],
-            fill=(*NAVY, 255),
-        )
-        icon_r = badge_r * 0.6
-        WHITE = (255, 255, 255)
-        if network == "lan":
-            _draw_signal_badge_icon(draw, badge_cx, badge_cy, icon_r, WHITE)
-        else:
-            _draw_globe_badge_icon(draw, badge_cx, badge_cy, icon_r, WHITE)
-
-    buf = io.BytesIO()
-    img.save(buf, format="PNG")
-    return buf.getvalue()
 
 def _runtime_seconds() -> float:
     if manager and manager.is_running:
@@ -807,6 +670,7 @@ app = FastAPI(lifespan=lifespan)
 app.add_middleware(PublicHostGuardMiddleware)
 
 # ── Mount static assets ───────────────────────────────────────────────────────
+import os
 import sys
 from fastapi.staticfiles import StaticFiles
 
@@ -949,12 +813,17 @@ async def audio_stream(ws: WebSocket, lang: Optional[str] = None):
 async def telemetry_stream(ws: WebSocket):
     await ws.accept()
     client_id: Optional[str] = None
+    stop_task = asyncio.create_task(shutdown_event.wait())
+    recv_task: Optional[asyncio.Task] = None
     try:
         while not shutdown_event.is_set():
-            try:
-                data = await asyncio.wait_for(ws.receive_json(), timeout=0.5)
-            except asyncio.TimeoutError:
-                continue
+            recv_task = asyncio.create_task(ws.receive_json())
+            done, _ = await asyncio.wait({recv_task, stop_task}, return_when=asyncio.FIRST_COMPLETED)
+            if stop_task in done:
+                recv_task.cancel()
+                break
+            data = recv_task.result()
+            recv_task = None
             msg_type = data.get("type")
             if msg_type == "latency_ping":
                 cid = str(data.get("client_id", ""))
@@ -995,6 +864,11 @@ async def telemetry_stream(ws: WebSocket):
         pass
     except Exception:
         pass
+    finally:
+        if recv_task is not None and not recv_task.done():
+            recv_task.cancel()
+        if not stop_task.done():
+            stop_task.cancel()
 
 
 # ── Operator Authentication API ───────────────────────────────────────────────
@@ -1203,6 +1077,32 @@ async def shutdown_service(request: Request):
 
     asyncio.create_task(_graceful())
     return {"ok": True}
+
+
+@app.post("/api/open-folder")
+async def open_folder(request: Request):
+    """Open local sessions or recordings folder in the OS file manager."""
+    if auth_err := _check_auth(request):
+        return auth_err
+    client_host = request.client.host if request.client else ""
+    if client_host not in ("127.0.0.1", "localhost", "::1"):
+        return Response("Unauthorized", status_code=403)
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    target = (body or {}).get("target", "")
+    base_logs = Path(logging_cfg().get("log_dir", "logs")).resolve()
+    if target == "sessions":
+        folder = base_logs / "sessions"
+    elif target == "recordings":
+        folder = base_logs / "recordings" / "current_week"
+    else:
+        return JSONResponse({"ok": False, "error": "Invalid target"}, status_code=400)
+    folder.mkdir(parents=True, exist_ok=True)
+    if sys.platform == "win32":
+        os.startfile(str(folder))
+    return {"ok": True, "path": str(folder)}
 
 
 @app.post("/api/pause")
