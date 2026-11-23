@@ -1,6 +1,6 @@
 # SKC_translation.spec — PyInstaller build spec for SKC Live Translation
-# Build: activate .agent/build_env, then python -m PyInstaller SKC_translation.spec
-# Output: .agent/scratch/exe/dist/SKC_translation.exe  (~70 MB, self-contained)
+# Build: activate .agent/build-tools/env, then python -m PyInstaller SKC_translation.spec
+# Output: .agent/dist/SKC_translation.exe  (~70 MB, self-contained)
 #
 # Deploy — copy these 3 files to any folder:
 #   SKC_translation.exe  — the binary
@@ -21,7 +21,7 @@ try:
 except ImportError as exc:
     raise SystemExit(
         f"MP3 encoder unavailable in build environment ({sys.prefix}): {exc}. "
-        "Activate the project .agent/build_env and install requirements.txt."
+        "Activate the project .agent/build-tools/env and install requirements.txt."
     ) from exc
 encoder = lameenc.Encoder()
 encoder.set_bit_rate(128)

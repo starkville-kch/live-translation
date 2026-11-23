@@ -1,5 +1,5 @@
 # SKC_setup.spec — PyInstaller build spec for Live Translation Setup Wizard
-# Build: activate .agent/build_env, then python -m PyInstaller SKC_setup.spec
+# Build: activate .agent/build-tools/env, then python -m PyInstaller SKC_setup.spec
 # Output: .agent/dist/SKC_setup.exe (Windowed Tkinter application)
 
 import sys

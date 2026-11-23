@@ -1526,8 +1526,8 @@ header {
 }
 
 .preview-ko {
-  font-size: 12px;
-  color: var(--color-text-secondary);
+  font-size: 13px;
+  color: var(--color-text-primary);
   font-weight: 500;
   line-height: 1.4;
 }

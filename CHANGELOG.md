@@ -5,6 +5,14 @@ All notable changes to the Starkville Korean Church Live Translation System will
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.4.7] - 2026-11-23
+
+### Fixed
+- Increased the operator's original-speech preview from 12px to 13px and darkened its text while retaining the compact spacing and panel size.
+
+### Changed
+- Updated the Korean and English setup guides and PDFs for v3.4.7, including attendee scroll hold, the translucent Latest button, and original-text viewing.
+
 ## [3.4.6] - 2026-11-23
 
 ### Fixed

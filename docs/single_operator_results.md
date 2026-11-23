@@ -48,7 +48,7 @@ translation:
 - 전체 테스트는 **135개 통과**했습니다. 제거한 기능의 테스트를 정리하고 자막·음소거·이름 교정·녹음 검증을 추가했으므로 이전 195개와 단순히 개수를 비교하지 않습니다. 기존 SDK의 deprecation 경고 한 건이 남습니다.
 - 전용 Playwright Chrome에서 삭제 UI의 부재, 고정 모델, 출력 선택, 교정된 커밋, 숨김·예약 음원 제거, 한영 표시, 네트워크 접기와 1024px 배치를 확인했습니다. 화면 시험은 API 변경 요청을 차단한 fixture로 실행했습니다.
 
-공유 Conda 환경을 바꾸지 않으려고 테스트용 MP3 인코더는 프로젝트 안에 설치했습니다. 최종 전체 테스트 명령은 다음과 같습니다.
+공유 Conda 환경을 바꾸지 않으려고 테스트용 MP3 인코더는 프로젝트 안에 설치했습니다. 최종 전체 테스트 명령은 다음과 같습니다. 아래는 당시 실행 기록이며 현재 추가 패키지 경로는 `.agent/build-tools/deps/agent`입니다.
 
 ```powershell
 $env:PYTHONPATH = (Resolve-Path '.agent/build_deps/agent').Path

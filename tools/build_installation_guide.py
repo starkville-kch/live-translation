@@ -33,7 +33,7 @@ def prepare(source: Path, output: Path, root: Path, language: str) -> tuple[Path
     html.write_text(Template(template.read_text(encoding="utf-8")).substitute(content=body, language=language, title=title), encoding="utf-8")
     config = work / "playwright.json"
     config.write_text(json.dumps({
-        "browser": {"browserName": "chromium", "userDataDir": str(root / ".agent/cache/playwright/pdf-profile"),
+        "browser": {"browserName": "chromium", "userDataDir": str(root / ".agent/scratch/cache/playwright/pdf-profile"),
                     "launchOptions": {"channel": "chrome", "headless": True}},
         "outputDir": str(work / "browser-artifacts"), "outputMode": "file",
     }), encoding="utf-8")

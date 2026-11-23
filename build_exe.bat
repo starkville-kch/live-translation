@@ -2,7 +2,7 @@
 :: build_exe.bat — Build SKC_translation.exe and SKC_setup.exe from source
 ::
 :: Prerequisites (one-time setup):
-::   Prepare the project-local .agent\build_env environment.
+::   Prepare the project-local .agent\build-tools\env environment.
 ::   See docs\BUILD_EXE.md. The shared agent environment is not a fallback.
 ::
 :: Output:
@@ -25,7 +25,7 @@
 setlocal
 cd /d "%~dp0"
 set "OUT_DIR=.agent"
-set "BUILD_ENV=%CD%\.agent\build_env"
+set "BUILD_ENV=%CD%\.agent\build-tools\env"
 
 if not exist "%BUILD_ENV%\Scripts\activate.bat" (
     echo [ERROR] Project build environment missing: %BUILD_ENV%

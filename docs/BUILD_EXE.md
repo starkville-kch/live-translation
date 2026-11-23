@@ -3,6 +3,28 @@
 
 단일 `.exe` 빌드 과정에서 시도하고 실패하고 성공한 내용을 기록합니다. 재빌드 시 참고하세요.
 
+## 개발 작업 폴더 규칙 (2026-11-23)
+
+빌드 도구는 `.agent/build-tools/`로 모았습니다. 전용 Python 가상환경은 `env/`, 추가 검사 패키지는 `deps/`, SDK·직접 빌드한 wheel은 `support/`에 두며 제약·동결 목록도 함께 보관합니다. 가상환경은 새 위치에 재생성했습니다. 빌드 중간 출력은 `.agent/scratch/build-temp/`, PDF·UI 검증의 전용 Chrome 프로필은 `.agent/scratch/cache/playwright/`를 사용합니다. 원본 예배 자료는 Git에서 제외한 프로젝트 루트 `/sessions/`로 이동했습니다. 실제 설치의 `logs/sessions/` 경로는 유지합니다.
+
+`.agent/dist/`는 빌드·패키징 입력 전용입니다. 패키징이 하위 폴더까지 탐색하므로 버전별 보존 사본을 그 아래에 두지 않습니다. 검증된 v3.4.6 번역 EXE·도움말 사본은 `.agent/archive/releases/v3.4.6_20261123/`에 있으며 전체 새 설치 ZIP을 뜻하지 않습니다. 기존 설치·롤백은 변경하지 않았습니다.
+
+새 환경에서 고정 패키지 52개의 버전 일치와 네이티브 인코딩을 확인한 뒤 `python build_parallel.py -j 2 --no-zip`으로 두 EXE를 빌드했습니다. 패키징·녹음·캡처 검사 17개, 번역 EXE의 앱 모듈 19개·자산 일치, 로컬 HTTP 기동(5.549초), 16kHz 모노·48kHz 스테레오 MP3 생성·전체 디코딩이 통과했습니다. 설정 EXE의 포함 모듈 7개와 자산도 일치하며 GUI 자체는 다시 실행하지 않았습니다. 기존 종료 경로의 코드 2는 유지됐습니다. 전체 회귀 검사·실제 마이크·유료 API 검증은 이번 작업에 포함하지 않았습니다.
+
+재빌드한 번역 EXE는 75,939,573바이트, SHA-256 `8ef89218360373c5acc7626ba81ced2f52e1b578ad69f552c65bea1ba2ce1c06`이며 `.agent/dist/`에 있습니다. 교회 설치본은 기존 해시 `69e83711f0e2d50a27dad921f695273ba2daa7ec9ffee98999c6b167169b250f`로 유지했습니다. 새 ZIP은 생성하지 않았습니다. 이전 환경과 이번 임시 출력은 검증 후 제거했고 근거는 `.agent/archive/cleanup-2026-11-23/build-tools-validation/`, `build-tools-preflight.json`, `build-tools-result.json`에 보존했습니다.
+
+아래 과거 빌드 기록의 `build_env`, `build_deps`, `build_support`, `.agent/sessions`는 당시 경로입니다. 현재 경로는 위 폴더 규칙이 기준이며 원본 이동 해시는 `.agent/archive/cleanup-2026-11-23/build-tools-moves.json`에 있습니다.
+
+## 2026-11-23 v3.4.7 원문 미리보기 가독성
+
+사용자가 패널 공간을 우선해 작은 조정을 선택했습니다. 원문만 12px에서 13px로 키우고 글자색을 진하게 했으며 글꼴·굵기·줄간격·패널 크기는 유지했습니다. 실제 새 EXE의 관리자 화면에서 한국어와 영어 샘플을 함께 표시해 1440px·390px를 확인했습니다. 앱 모듈 19개와 화면·도움말·변경 기록 자산이 소스와 일치하고, 이전에 검증한 네이티브 파일 218개도 해시가 같습니다. 음성 처리·인코더 변경이 없어 MP3 검사는 반복하지 않았습니다. HTTP 준비는 5.056초, 기존 종료 코드는 2입니다. 새 유료 API 호출은 없습니다.
+
+검증 후 설치 폴더의 번역 EXE와 HTML 도움말을 교체했고 나머지 124개 파일 해시가 일치했습니다. 롤백은 설치 폴더의 `rollback/before_v3.4.7_font_20261123_131842/`입니다. EXE는 75,941,244바이트, SHA-256 `038011974806c33d395c59ffaca43613f78dacf82bd6c6432da789cb30bd2a44`입니다. 이는 설치본의 해시이며 현재 배포 준비 사본은 아래 문서 갱신 빌드가 기준입니다. 두 EXE를 재빌드했으나 기존 설정 EXE는 교체하지 않았고 새 ZIP은 생성하지 않았습니다. 실제 화면 이미지·빌드·설치 근거는 `.agent/archive/2026-11-23-preview-font/`에 있습니다.
+
+## 2026-11-23 v3.4.7 안내서 갱신
+
+한영 설치·첫 사용 안내를 v3.4.7로 맞추고 이전 자막 읽기, 반투명 Latest, 원문 펼치기와 문장 연결을 설명했습니다. 맑은 고딕 PDF는 각각 9쪽이며 전체 페이지 배치와 변경 페이지를 확인했습니다. HTML 안내의 제목·두 언어 표시도 확인했습니다. 배포 준비 사본을 다시 빌드해 내장 안내·변경 기록과 두 PDF를 소스에 맞췄고 앱 모듈 19개·네이티브 파일 218개는 이전 검증과 같습니다. 현재 staging 번역 EXE SHA-256은 `4b6b18e0664a9c593b4600b27e6f562f6dd1263532e1e5e2b1be566581808a8a`입니다. 문서 작업으로 교회 설치본을 교체하거나 새 ZIP을 만들지 않았습니다. 검증 근거는 `.agent/archive/2026-11-23-guide-update/`에 있습니다.
+
 ## 2026-11-23 v3.4.6 직접 설치
 
 사용자 요청으로 기존 설치 폴더에 검증한 `SKC_translation.exe`와 `how_to_use.html` 두 파일을 직접 교체했습니다. 미완성 문장 연결, 스크롤 위치 유지와 반투명 `Latest`, 평상시 캡처 측정값을 포함합니다. 이전 두 파일과 해시는 설치 폴더의 `rollback/before_v3.4.6_20261123/`에 보존했습니다. 설정·키·브랜딩·기록·녹음 등 나머지 111개 파일은 교체 전후 해시가 같습니다. 설정 EXE와 기존 Cloudflare 파일은 유지했습니다.
@@ -13,7 +35,7 @@
 
 명령·빌드 로그·번들/실행 검증·설치 해시는 `.agent/archive/2026-11-23-v3.4.6-release/`의 `build.log`, `verification.json`, `deployment.json`에 있습니다. 위 설치는 이 컴퓨터의 Dropbox 폴더에 적용한 결과이며 다른 컴퓨터의 동기화 완료를 확인한 것은 아닙니다. 다음 예배 전 실제 장치로 사용자가 점검합니다.
 
-로컬 작업 폴더 정리 후 검증 증거는 `.agent/archive/2026-11-08-worship-review/`에 있습니다. 재사용 UI 검증 도구는 `.agent/scripts/ui/`, 모델 캐시는 `.agent/cache/huggingface/`, 네이티브 빌드 지원 파일은 `.agent/build_support/`로 분리했습니다. `.agent/build_env`, `.agent/build_deps`와 현재 `.agent/dist`는 유지합니다. 과거 EXE 중복 사본·한 폴더 빌드·PyInstaller 작업물·테스트 임시 폴더는 정리했으며, 보관 목록은 `.agent/archive/INDEX.md`에 있습니다.
+로컬 작업 폴더 정리 후 검증 증거는 `.agent/archive/2026-11-08-worship-review/`에 있습니다. 재사용 UI 검증 도구는 `.agent/scripts/ui/`, 불필요한 모델 캐시는 제거하고 남은 도구 캐시는 `.agent/scratch/cache/`에 두며, 네이티브 빌드 지원 파일은 `.agent/build_support/`로 분리했습니다. `.agent/build_env`, `.agent/build_deps`와 현재 `.agent/dist`는 유지합니다. 과거 EXE 중복 사본·한 폴더 빌드·PyInstaller 작업물·테스트 임시 폴더는 정리했으며, 보관 목록은 `.agent/archive/INDEX.md`에 있습니다.
 
 ## 현재 배포 정책: 영문 변경 기록과 Cloudflare 설치
 
@@ -555,8 +577,9 @@ build_exe.bat
 
 또는 직접:
 ```bat
-conda run -n skc_build pyinstaller SKC_translation.spec --noconfirm ^
-    --workpath .agent\build ^
+call .agent\build-tools\env\Scripts\activate.bat
+python -m PyInstaller SKC_translation.spec --noconfirm ^
+    --workpath .agent\scratch\build-temp\translation ^
     --distpath .agent\dist
 ```
 

@@ -2,7 +2,7 @@
 
 **Installation and first-use guide**
 
-v3.4.5 · November 15, 2026
+v3.4.7 · November 23, 2026
 
 SKC Live Translation is a Windows application that provides live captions and spoken translation during worship. You can use it at your church by entering your church name, logo, and local address during setup.
 
@@ -174,6 +174,10 @@ SKC_translation.exe
 When the operator console opens, select the microphone you will use and click **Start Translation**. Say a sentence or two in the languages used during your service and check the source text and translation.
 
 Connect a phone to the church Wi-Fi and scan the QR code. Check that captions appear and translated audio plays. Please use earphones for translated audio.
+
+To read earlier captions, scroll up. Your reading position stays in place as new captions arrive. Tap the translucent **↓ Latest** button to follow live captions again. Tap a caption paragraph to show or hide the original speech.
+
+Unfinished fragments separated by a brief pause continue in the same paragraph.
 
 > The PC and translation application must be running for a phone to reach the QR address. Even when attendees use local Wi-Fi, the PC needs an Internet connection for Gemini translation.
 

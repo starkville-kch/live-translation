@@ -28,7 +28,7 @@ INSTALLATION_GUIDE_EN_PDF = "SKC_Live_Translation_Setup_Guide_EN.pdf"
 
 def run_pyinstaller(spec_name: str, work_subfolder: str, out_dir: Path) -> tuple[str, bool, float, str]:
     t0 = time.time()
-    work_path = out_dir / "build" / work_subfolder
+    work_path = out_dir / "scratch" / "build-temp" / work_subfolder
     dist_path = out_dir / "dist"
     tag = "Translation" if "translation" in spec_name.lower() else "Setup"
     
