@@ -97,7 +97,7 @@
 ![Attendee Caption Page](app/user_screen.png)
 
 * **주요 요소 설명**:
-  * **하단 정렬 자막 스트림 (Bottom-aligned Captions)**: 새로 추가되는 자막 텍스트 라인이 화면 하단에 차례대로 흘러나오며 자연스러운 눈높이를 제공합니다.
+  * **문장 연결과 이전 자막 읽기**: 잠시 끊긴 미완성 문장은 같은 문단으로 이어 표시합니다. 위로 스크롤하면 새 자막이 와도 읽는 위치를 유지하며, 반투명 **Latest** 버튼을 누르면 최신 자막을 따라갑니다.
   * **글꼴 크기 슬라이더 (Font Size Slider)**: 시력에 맞춰 실시간으로 자막 크기를 세밀하게 조절합니다.
   * **오디오 활성화 버튼 (Audio Playback Control)**: 이어폰을 낀 참석자가 AI 통역 음성(Orus 보이스)을 들을 수 있도록 웹소켓 실시간 오디오 스트림을 켜고 끕니다.
   * **상태 인디케이터 (Status Badge)**: `● Live` 혹은 `● Reconnecting` 배지를 통해 연결 상태를 실시간으로 확인합니다.
@@ -264,7 +264,7 @@ This layout serves real-time English text captions and live translation audio di
 ![Attendee Caption Page](app/user_screen.png)
 
 * **Element Explanations**:
-  * **Bottom-aligned Captions**: New caption lines flow up from the bottom of the screen, providing a natural reading eye level.
+  * **Caption Continuity and Reading History**: Unfinished fragments continue in the same paragraph. Scrolling up holds your reading position during updates; the translucent **Latest** button returns to following live captions.
   * **Font Size Slider**: Allows each attendee to fine-tune caption size to their vision needs in real time.
   * **Audio Playback Control**: Enables attendees with earphones to receive the live AI translation audio (Orus voice) via a real-time WebSocket PCM buffering audio channel.
   * **Status Badge**: Displays `● Live` or `● Reconnecting` to show connection status in real time.

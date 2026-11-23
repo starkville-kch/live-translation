@@ -93,6 +93,7 @@ from app.config import (
 
 from app.events import operator_events
 from app.gemini_session import SessionStatus
+from app.transcript_paragraphs import TranscriptParagraph, readable_paragraphs
 from app.languages import (
     get_available_languages,
     get_language,
@@ -467,9 +468,14 @@ def _write_session_log() -> Optional[str]:
             "",
         ]
 
-        for turn in consolidated_turns:
-            time_label = turn["timestamp"]
-            src_t = turn["source"]["text"]
+        paragraphs = readable_paragraphs(
+            TranscriptParagraph(turn["timestamp"], turn["offset_seconds"], turn["source"]["lang"],
+                                turn["source"]["text"], turn["targets"])
+            for turn in consolidated_turns
+        )
+        for paragraph in paragraphs:
+            time_label = paragraph.timestamp
+            src_t = paragraph.source
 
             md_sections.append(f"## {time_label}")
             md_sections.append("")
@@ -478,7 +484,7 @@ def _write_session_log() -> Optional[str]:
             md_sections.append("")
 
             for tgt in active_tgts:
-                t_val = turn["targets"].get(tgt, "")
+                t_val = paragraph.targets.get(tgt, "")
                 t_info = get_language(tgt)
                 if t_info and t_info.native_name and t_info.native_name != t_info.name:
                     tgt_header = f"**{t_info.native_name} ({t_info.name})**"

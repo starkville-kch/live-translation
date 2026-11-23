@@ -46,6 +46,7 @@ CLI helpers
   python -m app.audio --test <idx> <s>  # record <s> seconds → test_capture_<idx>.wav
 """
 import asyncio
+import json
 import math
 import struct
 import threading
@@ -338,6 +339,80 @@ def _rms_to_level(rms: float) -> float:
     return max(0.0, min(100.0, (db + 60) / 60 * 100))
 
 
+@dataclass
+class CaptureTiming:
+    """Cumulative native-input measurements, logged once a minute and on close."""
+    started_at: float
+    sample_rate: int
+    channels: int
+    reads: int = 0
+    frames: int = 0
+    read_seconds: float = 0.0
+    read_max_seconds: float = 0.0
+    processing_seconds: float = 0.0
+    processing_max_seconds: float = 0.0
+    throttle_seconds: float = 0.0
+    fast_reads: int = 0
+    interval_max_seconds: float = 0.0
+    native_peak: float = 0.0
+    native_step_peak: float = 0.0
+    boundary_step_peak: float = 0.0
+    last_read_at: float | None = None
+    last_sample: tuple[int, ...] | None = None
+    last_logged_at: float | None = None
+
+    def observe(self, pcm: bytes, read_started: float, read_ended: float,
+                finished: float, throttle_seconds: float) -> None:
+        samples = np.frombuffer(pcm, dtype=np.int16).reshape(-1, self.channels)
+        if not len(samples):
+            return
+        self.reads += 1
+        self.frames += len(samples)
+        read_time = read_ended - read_started
+        processing = max(0.0, finished - read_ended - throttle_seconds)
+        self.read_seconds += read_time
+        self.read_max_seconds = max(self.read_max_seconds, read_time)
+        self.processing_seconds += processing
+        self.processing_max_seconds = max(self.processing_max_seconds, processing)
+        self.throttle_seconds += throttle_seconds
+        self.fast_reads += int(read_time < len(samples) / self.sample_rate * 0.5)
+        if self.last_read_at is not None:
+            self.interval_max_seconds = max(self.interval_max_seconds, read_ended - self.last_read_at)
+        self.last_read_at = read_ended
+        self.native_peak = max(self.native_peak, abs(int(samples.min())) / 32768, abs(int(samples.max())) / 32768)
+        if len(samples) > 1:
+            self.native_step_peak = max(self.native_step_peak, float(np.max(np.abs(np.diff(samples.astype(np.int32), axis=0)))) / 32768)
+        if self.last_sample is not None:
+            self.boundary_step_peak = max(self.boundary_step_peak,
+                                          max(abs(int(a) - b) for a, b in zip(samples[0], self.last_sample)) / 32768)
+        self.last_sample = tuple(int(value) for value in samples[-1])
+
+    def summary(self, now: float, routing_dropped_chunks: int = 0) -> dict[str, float | int]:
+        wall = max(0.0, now - self.started_at)
+        audio = self.frames / self.sample_rate
+        return {
+            "reads": self.reads, "sample_rate": self.sample_rate, "channels": self.channels,
+            "wall_s": round(wall, 3), "native_audio_s": round(audio, 3),
+            "wall_minus_audio_s": round(wall - audio, 3),
+            "read_mean_ms": round(self.read_seconds / max(1, self.reads) * 1000, 3),
+            "read_max_ms": round(self.read_max_seconds * 1000, 3),
+            "processing_mean_ms": round(self.processing_seconds / max(1, self.reads) * 1000, 3),
+            "processing_max_ms": round(self.processing_max_seconds * 1000, 3),
+            "throttle_s": round(self.throttle_seconds, 3), "fast_reads": self.fast_reads,
+            "read_interval_max_ms": round(self.interval_max_seconds * 1000, 3),
+            "native_peak": round(self.native_peak, 5),
+            "native_step_peak": round(self.native_step_peak, 5),
+            "native_boundary_step_peak": round(self.boundary_step_peak, 5),
+            "routing_dropped_chunks": routing_dropped_chunks,
+        }
+
+    def log_if_due(self, now: float, routing_dropped_chunks: int = 0, *, final: bool = False) -> None:
+        if self.reads and (final or now - (self.last_logged_at if self.last_logged_at is not None else self.started_at) >= 60):
+            audio_log.info("Capture diagnostics (%s): %s", "final" if final else "periodic",
+                           json.dumps(self.summary(now, routing_dropped_chunks), sort_keys=True))
+            self.last_logged_at = now
+
+
 class AudioCapture:
     def __init__(self, on_state_change: Callable[[AudioState], None] | None = None):
         self._cfg = audio_cfg()
@@ -349,6 +424,7 @@ class AudioCapture:
         self._loop: asyncio.AbstractEventLoop | None = None
         self._paused: bool = False
         self._recording: WeeklyRecording | None = None
+        self._dropped_capture_chunks = 0
 
     def _emit(self, **kwargs):
         for k, v in kwargs.items():
@@ -360,6 +436,7 @@ class AudioCapture:
     def start(self, device_index: int | None = None) -> None:
         if self._thread and self._thread.is_alive():
             raise RuntimeError("Previous audio capture has not stopped yet")
+        self._dropped_capture_chunks = 0
         if device_index is None:
             device_index = self._cfg.get("device_index")
         if device_index is not None:
@@ -525,6 +602,7 @@ class AudioCapture:
             frames_per_buffer=frames_per_chunk,
         )
 
+        timing = CaptureTiming(time.monotonic(), src_rate, src_channels)
         try:
             self._emit(
                 status=AudioStatus.CONNECTED,
@@ -555,6 +633,8 @@ class AudioCapture:
                     return  # Return to outer retry loop
 
                 t_end = time.monotonic()
+                native_pcm = raw
+                throttled_seconds = 0.0
                 if self._recording:
                     self._recording.submit(raw, src_rate, src_channels, t_end)
                 if t_end >= next_channel_log:
@@ -579,7 +659,9 @@ class AudioCapture:
                         non_blocking_warned = True
                     sleep_time = expected_duration - read_duration
                     if sleep_time > 0:
+                        throttle_started = time.monotonic()
                         time.sleep(sleep_time)
+                        throttled_seconds = time.monotonic() - throttle_started
 
                 # Convert to numpy array
                 samples = np.frombuffer(raw, dtype=np.int16)
@@ -617,7 +699,11 @@ class AudioCapture:
 
                 self._emit(status=status, level_rms=level)
                 self._route_chunk(raw)
+                finished = time.monotonic()
+                timing.observe(native_pcm, t_start, t_end, finished, throttled_seconds)
+                timing.log_if_due(finished, self._dropped_capture_chunks)
         finally:
+            timing.log_if_due(time.monotonic(), self._dropped_capture_chunks, final=True)
             try:
                 stream.stop_stream()
                 stream.close()
@@ -635,6 +721,7 @@ class AudioCapture:
         try:
             self._queue.put_nowait(data)
         except asyncio.QueueFull:
+            self._dropped_capture_chunks += 1
             try:
                 self._queue.get_nowait()  # Drop oldest chunk to maintain recency
                 self._queue.put_nowait(data)

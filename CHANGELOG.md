@@ -5,6 +5,16 @@ All notable changes to the Starkville Korean Church Live Translation System will
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.4.6] - 2026-11-23
+
+### Fixed
+- Joined unfinished caption fragments in attendee paragraphs and the readable Markdown transcript, so brief hesitations do not create separate paragraphs. Canonical JSONL records and timestamps remain unchanged.
+- Preserved the attendee's reading position when scrolling up, including incoming captions, history trimming and font-size changes. Added a keyboard-accessible **Latest** button to resume following live captions.
+- Used a compact floating Latest button with a translucent background and opaque text, without a separate row taking up caption space.
+
+### Added
+- Logged cumulative capture timing, sample-count drift, throttle time, native signal steps and routing queue drops once a minute and when capture closes. Measurements use the existing operations log and do not change audio processing or require a diagnostic mode.
+
 ## [3.4.5] - 2026-11-15
 
 ### Added

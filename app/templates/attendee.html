@@ -311,6 +311,7 @@
     flex-direction: column;
     width: 100%;
     box-sizing: border-box;
+    overflow-anchor: none;
   }
   .history-spacer {
     margin-top: auto;
@@ -355,6 +356,30 @@
     flex-shrink: 0;
     width: 100%;
   }
+  #latest-controls {
+    position: relative;
+    height: 0;
+    flex-shrink: 0;
+    z-index: 2;
+  }
+  #latest-controls[hidden] { display: none; }
+  #latest-btn {
+    position: absolute;
+    right: 16px;
+    bottom: 10px;
+    border: 1px solid rgba(184, 146, 62, 0.45);
+    border-radius: 24px;
+    background: rgba(250, 248, 245, 0.82);
+    backdrop-filter: blur(4px);
+    color: var(--color-navy-800);
+    box-shadow: 0 2px 8px rgba(26, 42, 66, 0.07);
+    font: inherit;
+    font-size: 13px;
+    padding: 6px 12px;
+    cursor: pointer;
+  }
+  #latest-btn:hover, #latest-btn:focus-visible { background: var(--color-warm-white); }
+  #latest-btn:focus-visible { outline: 2px solid var(--color-gold-500); outline-offset: 2px; }
   #current {
     max-width: 42rem;
     width: 100%;
@@ -494,6 +519,9 @@
   <div class="history-inner" id="history-inner"></div>
 </div>
 
+<div id="latest-controls" hidden>
+  <button id="latest-btn" type="button" aria-label="Return to latest captions">↓ Latest</button>
+</div>
 <div id="current-wrapper">
   <div id="current">Connecting…</div>
 </div>
@@ -515,6 +543,113 @@ let currentTargetLang = '';
 let activeLanguages = [];
 let awaitingFirstTurnForLang = null;  // set on lang switch, cleared on first update/commit
 let isPaused = false;
+const latestControls = document.getElementById('latest-controls');
+const latestButton = document.getElementById('latest-btn');
+const MAX_PARAGRAPH_CHARS = 660;
+let followLatest = true;
+/** @typedef {Object} ReadingAnchor
+ * @property {Element} element
+ * @property {number} top
+ */
+/** @type {ReadingAnchor|null} */
+let readingAnchor = null;
+let paragraphClosed = true;
+let lastCommitAt = 0;
+
+/** Remember the visible paragraph before captions or layout heights change. @returns {void} */
+function rememberReadingPosition() {
+  if (followLatest) return;
+  const top = historyEl.getBoundingClientRect().top;
+  const element = Array.from(historyInner.children).find(child => child.getBoundingClientRect().bottom > top);
+  readingAnchor = element ? {element, top: element.getBoundingClientRect().top} : null;
+}
+
+/** Keep recent history bounded, retaining paragraphs the attendee is reading. @returns {void} */
+function trimCaptionHistory() {
+  while (historyInner.children.length > 25) {
+    const first = historyInner.firstElementChild;
+    if (!followLatest && (!readingAnchor || first === readingAnchor.element)) break;
+    first.remove();
+  }
+}
+
+/** Restore reading position or follow the latest caption after a mutation. @returns {void} */
+function restoreReadingPosition() {
+  latestControls.hidden = followLatest;
+  if (followLatest) {
+    historyEl.scrollTop = historyEl.scrollHeight;
+  } else if (readingAnchor && readingAnchor.element.isConnected) {
+    historyEl.scrollTop += readingAnchor.element.getBoundingClientRect().top - readingAnchor.top;
+  }
+}
+
+historyEl.addEventListener('scroll', () => {
+  const atBottom = historyEl.scrollHeight - historyEl.clientHeight - historyEl.scrollTop <= 24;
+  followLatest = atBottom;
+  if (followLatest) {
+    readingAnchor = null;
+    latestControls.hidden = true;
+    trimCaptionHistory();
+  } else {
+    rememberReadingPosition();
+    latestControls.hidden = false;
+  }
+}, {passive: true});
+latestButton.addEventListener('click', () => {
+  followLatest = true;
+  readingAnchor = null;
+  trimCaptionHistory();
+  restoreReadingPosition();
+});
+// Font, source expansion and live-line height changes must respect reading mode.
+new ResizeObserver(restoreReadingPosition).observe(historyEl);
+
+/** @param {string} text @returns {boolean} */
+function sentenceFinished(text) {
+  return /[.!?。！？]["'”’」』）)]*$/.test(text.trim()) && !/\.{2,}["'”’)]*$/.test(text.trim());
+}
+
+/** @param {string} previous @param {string} incoming @returns {string} */
+function joinFragment(previous, incoming) {
+  const left = previous.trimEnd(), right = incoming.trimStart();
+  if (!left || !right) return left || right;
+  const cjk = /[\u3040-\u30ff\u3400-\u9fff]/;
+  const noSpace = /^[,.;:!?，。！？、；：]/.test(right) || (cjk.test(left.slice(-1)) && cjk.test(right[0]));
+  return left + (noSpace ? '' : ' ') + right;
+}
+
+/** Add a commit without splitting a hesitation. @param {string} text @param {string} sourceText @returns {void} */
+function appendCaption(text, sourceText) {
+  rememberReadingPosition();
+  let para = historyInner.lastElementChild;
+  const now = performance.now();
+  const previous = para ? para.querySelector('.line-target').textContent : '';
+  if (!para || paragraphClosed || now - lastCommitAt > 30000 || sentenceFinished(previous) || joinFragment(previous, text).length > MAX_PARAGRAPH_CHARS) {
+    para = document.createElement('div');
+    para.className = 'line';
+    const target = document.createElement('span');
+    target.className = 'line-target';
+    para.appendChild(target);
+    const srcDiv = document.createElement('div');
+    srcDiv.className = 'line-source';
+    para.appendChild(srcDiv);
+    para.addEventListener('click', () => {
+      rememberReadingPosition();
+      para.classList.toggle('source-open');
+      restoreReadingPosition();
+    });
+    historyInner.appendChild(para);
+  }
+  const target = para.querySelector('.line-target');
+  const srcDiv = para.querySelector('.line-source');
+  target.textContent = joinFragment(target.textContent, text);
+  srcDiv.textContent = joinFragment(srcDiv.textContent, sourceText);
+  para.dataset.last = target.textContent;
+  paragraphClosed = false;
+  lastCommitAt = now;
+  trimCaptionHistory();
+  restoreReadingPosition();
+}
 
 function showNotice(msg) {
   if (!msg) {
@@ -533,6 +668,10 @@ function displayName(code) {
 
 function clearCurrentTranslationView() {
   historyInner.innerHTML = '';
+  followLatest = true;
+  readingAnchor = null;
+  paragraphClosed = true;
+  latestControls.hidden = true;
   current.textContent = '';
   clearAudioQueue();
 }
@@ -902,18 +1041,7 @@ function connect() {
           awaitingFirstTurnForLang = null;
           showNotice(null);
         }
-        const para = document.createElement('div');
-        para.className = 'line';
-        const srcDiv = document.createElement('div');
-        srcDiv.className = 'line-source';
-        if (sourceText) srcDiv.textContent = sourceText;
-        para.appendChild(document.createTextNode(text));
-        para.appendChild(srcDiv);
-        para.addEventListener('click', () => para.classList.toggle('source-open'));
-        historyInner.appendChild(para);
-        while (historyInner.children.length > 25) historyInner.removeChild(historyInner.firstChild);
-        para.dataset.last = text;
-        historyEl.scrollTop = historyEl.scrollHeight;
+        appendCaption(text, sourceText);
       }
       current.textContent = '';
 
@@ -922,11 +1050,13 @@ function connect() {
     } else if (msg.kind === 'audio_clear') {
       clearAudioQueue();
     } else if (msg.kind === 'paused') {
+      paragraphClosed = true;
       isPaused = true;
       current.textContent = '— Paused —';
       clearAudioQueue();
       disconnectAudio();
     } else if (msg.kind === 'resumed' || msg.kind === 'reset_clean') {
+      if (msg.kind === 'reset_clean') paragraphClosed = true;
       isPaused = false;
       current.textContent = '';
       clearAudioQueue();

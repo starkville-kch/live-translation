@@ -29,6 +29,7 @@ export default [
         DataView: "readonly",
         Blob: "readonly",
         requestAnimationFrame: "readonly",
+        ResizeObserver: "readonly",
         navigator: "readonly",
         localStorage: "readonly",
         performance: "readonly",
