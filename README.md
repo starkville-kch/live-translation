@@ -32,7 +32,7 @@
 
 ---
 
-자동 재연결과 일시정지 후 재개는 저장한 문맥을 사용합니다. 새 문맥이 필요하면 `서비스 종료 → 번역 시작`을 사용하며 이후 자동 교체는 다시 문맥을 재개합니다. 찬양의 오인식이 모두 해결된 것은 아니며 [전체 예배 검증 결과](/docs/b1_full_service_validation.md)에 적용 범위와 한계를 기록했습니다.
+자동 재연결과 일시정지 후 재개는 저장한 문맥을 사용합니다. 새 문맥이 필요하면 `서비스 종료 → 번역 시작`을 사용하며 이후 자동 교체는 다시 문맥을 재개합니다. 찬양의 오인식이 모두 해결된 것은 아니며 [전체 예배 검증 결과](/docs/b1-full-service-validation.md)에 적용 범위와 한계를 기록했습니다.
 
 ## 2. 문서 가이드 디렉토리
 
@@ -49,13 +49,13 @@
   * **[📖 docs/PLAN.md](docs/PLAN.md)**
 
 * **개발 빌드 및 히스토리 로그 (Build Walkthrough)** - 세션별 개발 기록, 검증 프로토콜, 기술 의사결정 회고
-  * **[📖 docs/WALKTHROUGH.md](docs/WALKTHROUGH.md)**
+  * **[📖 docs/walkthrough.md](docs/walkthrough.md)**
 
 * **기술 참고서 (Technical Reference)** - FastAPI 라우트, Gemini Live 세션, 오디오 파이프라인, asyncio 패턴
-  * **[📖 docs/TECHNICAL.md](docs/TECHNICAL.md)**
+  * **[📖 docs/technical.md](docs/technical.md)**
 
 * **단일 실행 파일 빌드 기록 (Build Executable Guide)** - PyInstaller spec 설정, frozen exe 코드 변경
-  * **[📖 docs/BUILD_EXE.md](docs/BUILD_EXE.md)**
+  * **[📖 docs/build-exe.md](docs/build-exe.md)**
 
 ### 🔐 3. 운영 및 소유권 관리
 
@@ -146,7 +146,7 @@ python main.py
 ```
 
 ### 4.1. 단일 실행 파일 (.exe) 빌드
-개발 환경 없이 파이썬 설치가 안 된 운영자 PC에서 실행 가능한 `.exe` 단일 파일을 빌드하려면 아래 명령어를 실행합니다. (자세한 내용은 [BUILD_EXE.md](docs/BUILD_EXE.md) 참조)
+개발 환경 없이 파이썬 설치가 안 된 운영자 PC에서 실행 가능한 `.exe` 단일 파일을 빌드하려면 아래 명령어를 실행합니다. (자세한 내용은 [build-exe.md](docs/build-exe.md) 참조)
 
 ```bat
 # 1회성 빌드용 Conda 환경 생성 (선택 사항)
@@ -218,13 +218,13 @@ All detailed guides for running, maintaining, and editing the system are managed
   * **[📖 docs/PLAN.md](docs/PLAN.md)**
 
 * **Build Walkthrough & History Log** - chronological sessions, verification protocol, retrospective
-  * **[📖 docs/WALKTHROUGH.md](docs/WALKTHROUGH.md)**
+  * **[📖 docs/walkthrough.md](docs/walkthrough.md)**
 
 * **Technical Reference (Code-Level Details)** - FastAPI routes, Gemini Live session, audio pipeline, asyncio patterns
-  * **[📖 docs/TECHNICAL.md](docs/TECHNICAL.md)**
+  * **[📖 docs/technical.md](docs/technical.md)**
 
 * **Single Executable Build Record** - PyInstaller spec decisions, frozen exe code changes
-  * **[📖 docs/BUILD_EXE.md](docs/BUILD_EXE.md)**
+  * **[📖 docs/build-exe.md](docs/build-exe.md)**
 
 ### 🔐 3. Site Governance & API Key Registry
 
@@ -313,7 +313,7 @@ python main.py
 ```
 
 ### 4.1 Standalone Distribution Package (.exe)
-To compile standalone `.exe` binaries that run on target Windows PCs without requiring Python installed, run the build batch script (see [BUILD_EXE.md](docs/BUILD_EXE.md) for full technical details):
+To compile standalone `.exe` binaries that run on target Windows PCs without requiring Python installed, run the build batch script (see [build-exe.md](docs/build-exe.md) for full technical details):
 
 ```bat
 # One-time build environment setup (optional)

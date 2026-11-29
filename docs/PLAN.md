@@ -74,7 +74,7 @@ Windows PC (본 애플리케이션)
 - 실시간 자막은 SSE(`/stream`) — iOS Safari 백그라운드 전환 시 브라우저 수준 자동 재연결.
 - 번역 오디오는 바이너리 웹소켓(`/audio-stream`) — 오디오 미사용 기기는 트래픽 소모 없음.
 
-- **GoAway 세션 주기 (연결당 9분)**: Gemini Live는 각 연결을 연 뒤 9분 후 `GoAway` 연결 교체 신호를 보냅니다 (근거: `/docs/TECHNICAL.md`). 이는 세션 복구 및 재시도 로직을 통해 백그라운드에서 완전히 투명하게 처리되며, 매번 재연결에 성공할 때마다 시도 횟수를 리셋하여 오류 한도 초과를 예방합니다.
+- **GoAway 세션 주기 (연결당 9분)**: Gemini Live는 각 연결을 연 뒤 9분 후 `GoAway` 연결 교체 신호를 보냅니다 (근거: `/docs/technical.md`). 이는 세션 복구 및 재시도 로직을 통해 백그라운드에서 완전히 투명하게 처리되며, 매번 재연결에 성공할 때마다 시도 횟수를 리셋하여 오류 한도 초과를 예방합니다.
 - **성공 시 재시도 횟수 초기화**: 성공적으로 연결되면 재시도 횟수(`self._attempt`)를 0으로 리셋하여 GoAway 재연결이 누적되어 한도를 초과하지 않도록 합니다.
 - **제한된 자동 재시작 루프**: Gemini 세션이 완전히 실패하면 `server.py`에서 제한된 복구 루프(3회 시도: 2초, 5초, 15초 대기)가 동작하며, 복구 중에는 프런트엔드에서 경고 알림(차임벨 소리 및 상태 카드 깜빡임)을 제공합니다.
 
@@ -135,9 +135,9 @@ Windows PC (본 애플리케이션)
 | `how_to_use.html` | 봉사자 운영 매뉴얼 (한국어·영어 전환) |
 | `tools/eval/` | 제공 전사본과 라이브 전사의 오프라인 CER 평가 자료 |
 | `docs/PLAN.md` | 아키텍처 플랜 및 기술 결정 (이 파일) |
-| `docs/WALKTHROUGH.md` | 세션별 개발 빌드 히스토리 (한국어) |
-| `docs/TECHNICAL.md` | 코드 레벨 기술 참고서 (한국어) |
-| `docs/BUILD_EXE.md` | 단일 exe 빌드 시도 기록 (한국어) |
+| `docs/walkthrough.md` | 세션별 개발 빌드 히스토리 (한국어) |
+| `docs/technical.md` | 코드 레벨 기술 참고서 (한국어) |
+| `docs/build-exe.md` | 단일 exe 빌드 시도 기록 (한국어) |
 | `logs/ops.log` | 운영 로그: 서버 시작/종료, 오디오, 일시정지/재개, 재연결 (INFO+) |
 | `logs/session.log` | Gemini 세션 로그: 연결, `[KO]` 원문, `[EN turn]` 번역 (DEBUG+) |
 | `logs/sessions/YYYYMMDD_HHMMSS/` | 세션별 전사본 (`transcript.md`, `transcript.jsonl`, `summary.txt`, `session.json`) |
@@ -159,7 +159,7 @@ Windows PC (본 애플리케이션)
 
 ## 6. 단계별 개발 현황
 
-- [x] 2026-11-08 현장 검토 반영: 단일 운영자 화면, 고정 모델, 원시 입력 MP3 백업, 이름 교정, 입력 언어에 따른 출력 보호를 구현했습니다. 기존 라이브 전사 기준 CER는 18.0%/19.1%이며 새 버전의 실음성 정확도 개선은 미검증입니다. [작업 결과](single_operator_results.md), [평가](evaluation.md), [추가 정리 승인표](single_operator_audit.md)를 참고하세요.
+- [x] 2026-11-08 현장 검토 반영: 단일 운영자 화면, 고정 모델, 원시 입력 MP3 백업, 이름 교정, 입력 언어에 따른 출력 보호를 구현했습니다. 기존 라이브 전사 기준 CER는 18.0%/19.1%이며 새 버전의 실음성 정확도 개선은 미검증입니다. [작업 결과](single-operator-results.md), [평가](evaluation.md), [추가 정리 승인표](single-operator-audit.md)를 참고하세요.
 
 | Phase | 범위 | 상태 |
 |-------|------|------|
@@ -178,7 +178,7 @@ Windows PC (본 애플리케이션)
 | 12 | 번역 모델 비용/품질 3라운드 벤치마크: `gemini-3.5-live-translate-preview` 최적 확인 | ✅ 완료 |
 | 13 | 단일 실행 파일(.exe): PyInstaller 70MB, `SKC_translation.spec`, `build_exe.bat` | ✅ 완료 |
 | 14 | 운영자 이벤트 로그(`app/events.py`), 상태 스트립, `/api/events`, `/admin/logs` 개발자 진단 | ✅ 완료 |
-| 15 | 제한된 자동 복구(Auto-Restart) 루프, 예외 수신 상세화, 운영자 경고 알림 및 GoAway 재연결 처리 완료 (27분 설명은 2026-11-02 정정, `/docs/TECHNICAL.md`) | ✅ 완료 |
+| 15 | 제한된 자동 복구(Auto-Restart) 루프, 예외 수신 상세화, 운영자 경고 알림 및 GoAway 재연결 처리 완료 (27분 설명은 2026-11-02 정정, `/docs/technical.md`) | ✅ 완료 |
 | 16 | mDNS 호스트네임 광고 (`python-zeroconf`), 동적 URL 리졸버, 운영자 콘솔 주/비상용 접속 주소 표시 | ✅ 완료 |
 | 17 | UI 외부 템플릿 리팩토링: `attendee.html` 및 `operator.html`을 `server.py`에서 분리하고, 개발 환경 실시간 핫 리로드를 위한 동적 로더 구현 | ✅ 완료 |
 | 18 | 운영자 콘솔 UX: 고정 헤더, 상태 스트립 헤더 통합, 반응형 타이틀, 6열 통계 그리드, 전체 요소 툴팁, 사용 가이드 카드. 참석자 화면: 한국어 탭 보기 (백엔드 `ko` 필드), 단락 그루핑, 타임스탬프 제거, 폰트 범위 20–40px. GoAway 로그 INFO 레벨 수정. 운영자 미리보기 중복 텍스트 버그 수정. | ✅ 완료 |
@@ -191,7 +191,7 @@ Windows PC (본 애플리케이션)
 | 26 | 텔레메트리 불변식 보장, GoAway 예외 언래핑 & 운영자 콘솔 레이아웃 정밀화 (Release v3.2.2): 모바일 타이머 스로틀링 120초 마진 및 `local + public + unknown == total` 불변식 보장, Python 3.11 `ExceptionGroup` 재귀 언래핑 및 누적 재연결 카운터, 운영자 콘솔 `en` / `한` 간결 토글 및 반응형 폭 조절 (1024px에서 좌측 1인치 축소), 템플릿 한글 전수 검사 `test_bilingual_parity.py` 자동화 | ✅ 완료 |
 | 27 | 당시 음악/발화 분류와 YouTube 챕터 구현. 11월 8일 현장 오류 확인 후 관련 코드·UI·내보내기 제거 | ✅ 제거 완료 |
 | 28 | 주석 보존 YAML, 네트워크 분리, 적응형 로컬 모드 유지. 어휘 힌트·검토·입력 언어 UI는 제거 | ✅ 현재 동작 반영 |
-| 검증 | 과거 단계별 테스트 기록은 [WALKTHROUGH.md](WALKTHROUGH.md), 현재 검증 결과는 [CHANGELOG.md](../CHANGELOG.md) 참고 | 기록 분리 |
+| 검증 | 과거 단계별 테스트 기록은 [walkthrough.md](walkthrough.md), 현재 검증 결과는 [CHANGELOG.md](../CHANGELOG.md) 참고 | 기록 분리 |
 
 ---
 
@@ -248,7 +248,7 @@ logging:
   6. **오프라인 린팅 & 패키징 (`eslint.config.mjs`, `SKC_translation.spec`)**: 로컬 `eslint: 10.9.1` 기반 `no-undef` 검증, `jinja2` 패키징 보완.
 
 ### Phase 25 - 입력 언어 선택 UI [현재 제거]
-- 과거 입력 언어 선택 UI는 제거했습니다. 현재는 출력 언어만 화면에서 선택하며 원문 언어는 자동 감지합니다. 기존 `translation.expected_source_languages`는 무시합니다. 과거 구현 이력은 [WALKTHROUGH.md](/docs/WALKTHROUGH.md)에 보존합니다.
+- 과거 입력 언어 선택 UI는 제거했습니다. 현재는 출력 언어만 화면에서 선택하며 원문 언어는 자동 감지합니다. 기존 `translation.expected_source_languages`는 무시합니다. 과거 구현 이력은 [walkthrough.md](/docs/walkthrough.md)에 보존합니다.
 
 ### Phase 26 — 텔레메트리 불변식 보장, GoAway 예외 언래핑 & 다국어 검증 자동화 (Release v3.2.2) [✅ 완료]
 - **완료 일자**: 2026-09-21
@@ -258,20 +258,20 @@ logging:
   3. **템플릿 한글 전수 검사 자동화 (`tests/test_bilingual_parity.py`)**: 모든 템플릿 텍스트의 한/영 이중 언어 태그 누락 방지.
 
 ### Phase 27 및 28 - 현장 검토 후 단순화 [현재 반영]
-- [x] 2026-11-08 단일 운영자용 고정 모델 통역, 연속 MP3 백업과 상시 진단을 통합했습니다. 결정 이력은 [WALKTHROUGH.md](/docs/WALKTHROUGH.md), 현재 동작은 [TECHNICAL.md](/docs/TECHNICAL.md), 보류 항목은 아래 계획과 [기능 감사](/docs/single_operator_audit.md)에 있습니다.
+- [x] 2026-11-08 단일 운영자용 고정 모델 통역, 연속 MP3 백업과 상시 진단을 통합했습니다. 결정 이력은 [walkthrough.md](/docs/walkthrough.md), 현재 동작은 [technical.md](/docs/technical.md), 보류 항목은 아래 계획과 [기능 감사](/docs/single-operator-audit.md)에 있습니다.
 
 ### 보류: Live Translate의 어휘·원문 언어 힌트
 - Google이 번역 모델용 어휘·원문 언어 설정을 공식 지원하거나 새 지원 모델을 출시하면 재검토합니다. 복구 커밋과 채택 기준은 [어휘·언어 힌트 보관 문서](/docs/archive/어휘_언어힌트_보관.md)에 있습니다.
 
 ### 자동 재연결의 문맥 유지
-- [x] 2026-11-09 B1을 구현하고 전체 예배의 8회 재개·후반 발화 품질을 확인했습니다. 남은 송영 오인식과 적용 범위는 [검증 보고서](/docs/b1_full_service_validation.md), 결정 이력은 [WALKTHROUGH.md](/docs/WALKTHROUGH.md)에 있습니다.
+- [x] 2026-11-09 B1을 구현하고 전체 예배의 8회 재개·후반 발화 품질을 확인했습니다. 남은 송영 오인식과 적용 범위는 [검증 보고서](/docs/b1-full-service-validation.md), 결정 이력은 [walkthrough.md](/docs/walkthrough.md)에 있습니다.
 
 ### 예배 운영 검토와 입력 품질 확인
-- [x] 2026-11-23 예배 검토를 바탕으로 자막 읽기 연속성과 상시 입력 진단을 반영한 v3.4.6을 설치했습니다. [결정 이력](/docs/WALKTHROUGH.md#2026-11-23---자막-읽기와-입력-진단의-분리), [현장 검토](/docs/worship_review_20261122.md)를 참고하세요.
+- [x] 2026-11-23 예배 검토를 바탕으로 자막 읽기 연속성과 상시 입력 진단을 반영한 v3.4.6을 설치했습니다. [결정 이력](/docs/walkthrough.md#2026-11-23---자막-읽기와-입력-진단의-분리), [현장 검토](/docs/worship-review-20261122.md)를 참고하세요.
 - [ ] 교회 노트북과 같은 모노 마이크 입력으로 평상시 운영 로그의 캡처 시간·원시 신호 측정값을 확인해 녹음 패딩과 잡음의 원인을 구분합니다. 번역 품질 영향과 새 동작의 현장 검증은 아직 남아 있습니다.
 
 ### 보류: 음악 분류기와 자동 일시정지
-- B1을 우선 적용하며 분류기·상태 배지는 복구하지 않습니다. 향후 평가는 오디오만 사용하고 실제 노트북의 CPU·로딩·정확도를 먼저 측정합니다. 단일 작업 스레드, ONNX Runtime의 순차 실행·스피닝 제어, 늦은 창 건너뛰기와 캡처·녹음 격리는 [보존한 평가 조건](/docs/b1_full_service_validation.md)을 따릅니다.
+- B1을 우선 적용하며 분류기·상태 배지는 복구하지 않습니다. 향후 평가는 오디오만 사용하고 실제 노트북의 CPU·로딩·정확도를 먼저 측정합니다. 단일 작업 스레드, ONNX Runtime의 순차 실행·스피닝 제어, 늦은 창 건너뛰기와 캡처·녹음 격리는 [보존한 평가 조건](/docs/b1-full-service-validation.md)을 따릅니다.
 
 ### 보류: YouTube 오디오 누락 때만 사용하는 보조 복구
 - 실시간 통역이 주 기능입니다. 21일 보관 MP3는 YouTube 영상에서 소리가 빠졌을 때 해당 구간을 더빙·정렬하는 백업이며, 사후 전사는 필요한 경우에만 별도로 요청합니다. 예배 후 자동 전사나 새 운영자 기능을 만들지 않습니다.

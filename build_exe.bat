@@ -3,7 +3,7 @@
 ::
 :: Prerequisites (one-time setup):
 ::   Prepare the project-local .agent\build-tools\env environment.
-::   See docs\BUILD_EXE.md. The shared agent environment is not a fallback.
+::   See docs\build-exe.md. The shared agent environment is not a fallback.
 ::
 :: Output:
 ::   .agent\dist\SKC_translation.exe  (Main Sunday live translation)
@@ -29,7 +29,7 @@ set "BUILD_ENV=%CD%\.agent\build-tools\env"
 
 if not exist "%BUILD_ENV%\Scripts\activate.bat" (
     echo [ERROR] Project build environment missing: %BUILD_ENV%
-    echo Prepare it using docs\BUILD_EXE.md before building.
+    echo Prepare it using docs\build-exe.md before building.
     pause & exit /b 1
 )
 

@@ -1,12 +1,12 @@
 # 11월 8일 검토 후 단일 운영자용 단순화 결과
 
-이 문서는 첫 단순화 완료 시점의 기록입니다. 이후 추가 지침으로 녹음을 21일 보관하고, 시작 기록을 평상시 기능으로 바꿨으며, 승인된 유료 사후 평가를 진행했습니다. 그 단계의 결과는 [추가 지침 2 결과](/docs/addendum2_results.md), 후속 B1 구현은 [전체 예배 검증](/docs/b1_full_service_validation.md), 현재 교체 패키지는 [빌드 기록](/docs/BUILD_EXE.md)을 참고하세요. 아래 7일 보관과 진단 패키지 설명은 이전 상태입니다. 2026-11-09에는 다국어 사용을 막던 원문 언어별 숨김·음소거도 제거했습니다. 아래 6번과 2절은 당시 기록이며 현재 입력 언어 정책은 [STACK.md](/docs/STACK.md)의 5절이 기준입니다.
+이 문서는 첫 단순화 완료 시점의 기록입니다. 이후 추가 지침으로 녹음을 21일 보관하고, 시작 기록을 평상시 기능으로 바꿨으며, 승인된 유료 사후 평가를 진행했습니다. 그 단계의 결과는 [추가 지침 2 결과](/docs/addendum2-results.md), 후속 B1 구현은 [전체 예배 검증](/docs/b1-full-service-validation.md), 현재 교체 패키지는 [빌드 기록](/docs/build-exe.md)을 참고하세요. 아래 7일 보관과 진단 패키지 설명은 이전 상태입니다. 2026-11-09에는 다국어 사용을 막던 원문 언어별 숨김·음소거도 제거했습니다. 아래 6번과 2절은 당시 기록이며 현재 입력 언어 정책은 [STACK.md](/docs/STACK.md)의 5절이 기준입니다.
 
 첨부 인계문의 1~8번과 10번을 구현하고, 9번은 승인용 목록과 화면 초안으로 작성했습니다. 추가 기능 삭제, 유료 API 호출, Git 커밋·푸시, 교회 설치 폴더에 대한 배포는 하지 않았습니다. 대부분 한국어인 프로젝트 문서는 한국어로 맞췄습니다. 한국어·영어 UI와 사용 안내의 기존 병기는 유지했습니다.
 
 ## 1. 제거한 기능과 남긴 항목
 
-제거 전 전체 사용처는 [의존성 목록](/docs/simplification_dependencies.md)에 정리했습니다. 원래 예배 로그와 전사 자료는 보존했습니다.
+제거 전 전체 사용처는 [의존성 목록](/docs/simplification-dependencies.md)에 정리했습니다. 원래 예배 로그와 전사 자료는 보존했습니다.
 
 | 작업 | 반영 내용 |
 |---|---|
@@ -18,7 +18,7 @@
 | 6. 숨김·음소거 | 자동 리셋과 설정을 없앴습니다. 예상 밖 원문 언어의 자막·전사 저장을 막고, 연속 3회 확인 후 이후 음성 청크를 버립니다. 허용 언어가 돌아오면 바로 복원합니다. 수동 Pause/Resume은 유지합니다. |
 | 7. 채널 진단 | 캡처 시작과 매 60초에 채널별 RMS dBFS와 좌우 상관관계를 개발자 로그에 기록합니다. 화면 설정은 추가하지 않았습니다. |
 | 8. 평가 도구 | 제공된 채점기와 자료를 `/tools/eval/`에 원본 그대로 복사하고 두 기준의 점수를 재현했습니다. 실행법과 비용 제안은 [전사 평가 문서](/docs/evaluation.md)에 있습니다. |
-| 9. 남은 기능 감사 | 모든 남은 화면 조작·툴팁·설정·API·백그라운드 작업을 [승인용 감사 표](/docs/single_operator_audit.md)에 정리했습니다. 추가 삭제는 하지 않았습니다. |
+| 9. 남은 기능 감사 | 모든 남은 화면 조작·툴팁·설정·API·백그라운드 작업을 [승인용 감사 표](/docs/single-operator-audit.md)에 정리했습니다. 추가 삭제는 하지 않았습니다. |
 | 10. 시작 지연 진단 | 배치 실행 전 시각부터 Python 시작·가져오기·설정·오디오·네트워크·mDNS·수신 시작·브라우저 호출까지 단계 로그를 추가했습니다. 서버 수신 후 브라우저를 열고 선택적 네트워크 점검은 별도 스레드에서 시작합니다. |
 
 `app/model_resolver.py`는 수동 모델 연결 테스트 함수만 남겼습니다. 초기 설정 마법사의 수동 API 키·모델 검사는 실행 프로그램의 자동 카탈로그 검색과 달라 그대로 두었습니다. 두 항목의 추가 UI 정리는 9번 표에서 승인 대상으로 제안했습니다. 출력 언어 관리, QR·접속 링크, 네트워크 세부 진단, 인증과 이벤트 로그도 유지했습니다.
@@ -55,7 +55,7 @@ $env:PYTHONPATH = (Resolve-Path '.agent/build_deps/agent').Path
 conda run --no-capture-output -n agent python -m pytest tests/ --basetemp=.agent/scratch/single_operator/verified-source -q -p no:cacheprovider
 ```
 
-정확한 빌드 크기·해시·녹음 길이·시작 측정은 [EXE 빌드 기록](/docs/BUILD_EXE.md)과 `.agent/archive/2026-11-08-worship-review/single_operator_build/verification_final.json`에 기록했습니다. 당시 파일은 [진단 패키지 보관본](../.agent/archive/2026-11-08-worship-review/single_operator_build/SKC_single_operator_diagnostic_20261108.zip)입니다. 시험용 `.env`와 중복 실행 폴더는 정리했으며 이 보관본을 현재 배포본으로 사용하지 않습니다.
+정확한 빌드 크기·해시·녹음 길이·시작 측정은 [EXE 빌드 기록](/docs/build-exe.md)과 `.agent/archive/2026-11-08-worship-review/single_operator_build/verification_final.json`에 기록했습니다. 당시 파일은 [진단 패키지 보관본](../.agent/archive/2026-11-08-worship-review/single_operator_build/SKC_single_operator_diagnostic_20261108.zip)입니다. 시험용 `.env`와 중복 실행 폴더는 정리했으며 이 보관본을 현재 배포본으로 사용하지 않습니다.
 
 ## 4. 기준 전사 채점
 
@@ -70,7 +70,7 @@ conda run --no-capture-output -n agent python -m pytest tests/ --basetemp=.agent
 
 ## 5. 남은 화면 제안
 
-[감사 표와 전체 초안](/docs/single_operator_audit.md)의 추가 삭제는 아직 승인받지 않았고 적용하지 않았습니다. 제안의 핵심 배치는 다음과 같습니다.
+[감사 표와 전체 초안](/docs/single-operator-audit.md)의 추가 삭제는 아직 승인받지 않았고 적용하지 않았습니다. 제안의 핵심 배치는 다음과 같습니다.
 
 ```text
 +----------------------------------------------------------+

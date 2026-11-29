@@ -7,7 +7,7 @@
 #   config.yaml          — device_index, port, model
 #   .env                 — GEMINI_API_KEY=...
 #
-# Build environment setup: see docs/BUILD_EXE.md.
+# Build environment setup: see docs/build-exe.md.
 
 import os
 import sys
