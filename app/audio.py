@@ -59,18 +59,24 @@ import numpy as np
 from scipy import signal
 from app.startup_timing import timed
 
+pyaudio = None
+_pa = None
+_pyaudio_error: str | None = None
+
 try:
     import pyaudio
     with timed("portaudio_initialization"):
         _pa = pyaudio.PyAudio()
-except Exception:
-    pyaudio = None
-    _pa = None
+except Exception as exc:
+    _pyaudio_error = f"{type(exc).__name__}: {exc}"
 
 from app.config import audio_cfg, save_audio_device
 from app.events import operator_events
 from app.logger import audio_log, log_directory
 from app.recording import WeeklyRecording
+
+if _pyaudio_error:
+    audio_log.error("PyAudio initialization failed: %s", _pyaudio_error)
 
 TARGET_RATE = 16000
 TARGET_CHANNELS = 1
@@ -113,7 +119,7 @@ import sys
 
 def reinit_pyaudio() -> None:
     """Terminate and re-create the global PyAudio instance to refresh device list."""
-    global _pa
+    global _pa, _pyaudio_error
     if pyaudio is None:
         return
     try:
@@ -123,8 +129,11 @@ def reinit_pyaudio() -> None:
         pass
     try:
         _pa = pyaudio.PyAudio()
-    except Exception:
+        _pyaudio_error = None
+    except Exception as exc:
         _pa = None
+        _pyaudio_error = f"{type(exc).__name__}: {exc}"
+        audio_log.error("PyAudio initialization failed: %s", _pyaudio_error)
 def _clean_device_name(raw_name: str) -> str:
     """Strip trailing host API annotations like [MME] or [Windows WASAPI]."""
     import re
@@ -147,40 +156,19 @@ def list_input_devices(rescan: bool = False) -> list[DeviceInfo]:
     if rescan:
         # WORKAROUND: On Windows, PortAudio aggressively caches audio devices per process.
         # Spawning a fresh subprocess queries the OS hardware stack cleanly and bypasses the cache.
-        script = """
-import json, pyaudio
-p = pyaudio.PyAudio()
-devices = []
-for i in range(p.get_device_count()):
-    try:
-        info = p.get_device_info_by_index(i)
-        if info.get('maxInputChannels', 0) > 0:
-            try:
-                api_info = p.get_host_api_info_by_index(info['hostApi'])
-                api_name = api_info.get('name', '')
-                name_with_api = f"{info.get('name', '')} [{api_name}]" if api_name else info.get('name', '')
-            except Exception:
-                name_with_api = info.get('name', '')
-            devices.append({
-                'index': i,
-                'name': name_with_api,
-                'max_input_channels': info.get('maxInputChannels', 1),
-                'default_sample_rate': info.get('defaultSampleRate', 16000.0)
-            })
-    except Exception:
-        pass
-p.terminate()
-print(json.dumps(devices))
-"""
+        # A frozen executable is not a Python interpreter and cannot execute -c.
+        command = ([sys.executable, "--audio-devices-json"] if getattr(sys, "frozen", False)
+                   else [sys.executable, "-m", "app.audio_devices"])
         try:
             res = subprocess.run(
-                [sys.executable, "-c", script],
+                command,
                 capture_output=True,
                 text=True,
                 timeout=5,
             )
-            if res.returncode == 0 and res.stdout.strip():
-                raw_list = json.loads(res.stdout.strip())
+            result = json.loads(res.stdout)
+            if res.returncode == 0 and result.get("ok"):
+                raw_list = result["devices"]
                 reinit_pyaudio()
                 return _deduplicate_devices([
                     DeviceInfo(
@@ -191,6 +179,7 @@ print(json.dumps(devices))
                     )
                     for d in raw_list
                 ])
+            audio_log.warning("Subprocess hardware rescan failed: %s", result.get("error", res.stderr.strip()))
         except Exception as e:
             audio_log.warning("Subprocess hardware rescan failed, falling back to in-process query: %s", e)
 
@@ -545,9 +534,10 @@ class AudioCapture:
         Raises Exception for any other open/setup failure.
         """
         if _pa is None:
-            audio_log.error("PyAudio is not initialized or audio hardware is unavailable.")
+            detail = _pyaudio_error or "audio hardware is unavailable"
+            audio_log.error("PyAudio is not initialized: %s", detail)
             self._emit(status=AudioStatus.DISCONNECTED, level_rms=0.0)
-            raise RuntimeError("PyAudio is not initialized")
+            raise RuntimeError(f"PyAudio is not initialized: {detail}")
 
         device_info = (_pa.get_device_info_by_index(self._device_index)
                        if self._device_index is not None

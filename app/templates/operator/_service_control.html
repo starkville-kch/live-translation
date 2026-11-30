@@ -18,21 +18,29 @@
 </div>
 
 <!-- Input device + level meter -->
-<div class="card">
-  <h2>
+<div class="card" id="card-input">
+  <h2 id="input-device-heading">
     <span class="tooltip">
       <span data-lang="ko">입력 장치 설정</span>
-      <span data-lang="en">Audio Input Device</span>
-      <span class="tooltiptext" data-lang="ko">번역에 사용할 오디오 입력 장치를 선택합니다. USB 믹서 또는 마이크를 선택하세요. 상태 모니터의 레벨 미터로 신호 수신 여부를 확인할 수 있습니다.</span>
-      <span class="tooltiptext" data-lang="en">Select the audio input device for translation (USB mixer or microphone). Confirm audio signal on the status monitor level meter.</span>
+      <span data-lang="en">Audio Input</span>
+      <span class="tooltiptext" data-lang="ko">사용할 마이크나 USB 믹서를 선택하세요. 캡처가 시작되면 레벨 게이지에서 입력 신호를 확인할 수 있습니다.</span>
+      <span class="tooltiptext" data-lang="en">Select a microphone or USB mixer. The level meter shows its signal once capture starts.</span>
     </span>
   </h2>
   <div class="device-row">
-    <select id="device-select"><option>Loading…</option></select>
+    <select id="device-select" aria-labelledby="input-device-heading"><option>Loading…</option></select>
     <button id="btn-refresh-devices" class="btn-refresh" type="button" title="오디오 장치 목록 새로고침 (Refresh Audio Devices)">
       <svg class="icon-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-1.19"/>
       </svg>
     </button>
+  </div>
+  <div class="input-signal">
+    <span id="stat-audio">…</span>
+    <span class="meter-wrap" role="meter" aria-labelledby="input-level-name" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
+      <span class="meter-bar" id="stat-level-bar"></span>
+    </span>
+    <span id="stat-level-val" aria-hidden="true">0%</span>
+    <span id="input-level-name" hidden><span data-lang="ko">입력 레벨</span><span data-lang="en">Input level</span></span>
   </div>
 </div>

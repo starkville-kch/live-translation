@@ -12,7 +12,7 @@
 import os
 import sys
 from pathlib import Path
-from PyInstaller.utils.hooks import collect_data_files, collect_submodules
+from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, collect_submodules
 
 # Hidden imports alone do not fail the build when a package is missing.
 # Require a working encoder before any expensive dependency analysis.
@@ -97,19 +97,19 @@ hiddenimports += [
     "lameenc",
 ]
 
-# Dynamically discover pyaudio binary extension in active environment
-pyaudio_binaries = []
-try:
-    site_pyaudio = Path(sys.prefix) / "Lib" / "site-packages" / "pyaudio"
-    pyd_matches = list(site_pyaudio.glob("_portaudio*.pyd"))
-    if pyd_matches:
-        pyaudio_binaries = [(str(pyd_matches[0]), "pyaudio")]
-    else:
-        fallback_pyd = Path(r"D:\Program_Files\miniconda3\envs\skc_build\Lib\site-packages\pyaudio\_portaudio.cp311-win_amd64.pyd")
-        if fallback_pyd.exists():
-            pyaudio_binaries = [(str(fallback_pyd), "pyaudio")]
-except Exception:
-    pass
+# The custom CP314 wheel dynamically links portaudio.dll. Require the paired
+# runtime inside the package, rather than resolving a developer's Conda PATH.
+import pyaudio
+from pyaudio import _portaudio
+site_pyaudio = Path(pyaudio.__file__).parent
+portaudio_dll = site_pyaudio / "portaudio.dll"
+if not portaudio_dll.is_file():
+    raise SystemExit(
+        "PyAudio portaudio.dll missing from build environment. Install the complete "
+        "project wheel from .agent/build-tools/support/wheels; do not use a PATH fallback."
+    )
+pyaudio_binaries = [(str(Path(_portaudio.__file__)), "pyaudio")]
+pyaudio_binaries += collect_dynamic_libs("pyaudio")
 
 support_binaries = []
 # A venv over Conda must use its base Python's DLLs, not another Conda

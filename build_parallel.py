@@ -11,6 +11,7 @@ import threading
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from tools.build_audit import BuildAudit
 
 if sys.platform == "win32":
     try:
@@ -26,10 +27,12 @@ INSTALLATION_GUIDE_SOURCE_PDF = INSTALLATION_GUIDE_PDF
 INSTALLATION_GUIDE_EN_PDF = "SKC_Live_Translation_Setup_Guide_EN.pdf"
 
 
-def run_pyinstaller(spec_name: str, work_subfolder: str, out_dir: Path) -> tuple[str, bool, float, str]:
+def run_pyinstaller(spec_name: str, work_subfolder: str, out_dir: Path, log_dir: Path) -> tuple[str, bool, float, str]:
     t0 = time.time()
     work_path = out_dir / "scratch" / "build-temp" / work_subfolder
     dist_path = out_dir / "dist"
+    temporary = work_path / "temp"
+    temporary.mkdir(parents=True, exist_ok=True)
     tag = "Translation" if "translation" in spec_name.lower() else "Setup"
     
     cmd = [
@@ -51,6 +54,7 @@ def run_pyinstaller(spec_name: str, work_subfolder: str, out_dir: Path) -> tuple
         bufsize=1,
         encoding="utf-8",
         errors="replace",
+        env={**os.environ, "TEMP": str(temporary), "TMP": str(temporary)},
     )
 
     full_output = []
@@ -85,6 +89,7 @@ def run_pyinstaller(spec_name: str, work_subfolder: str, out_dir: Path) -> tuple
 
     proc.wait()
     elapsed = time.time() - t0
+    (log_dir / f"{work_subfolder}.log").write_text("".join(full_output), encoding="utf-8")
     
     if proc.returncode == 0:
         with print_lock:
@@ -168,7 +173,7 @@ def create_distribution_zip(dist_dir: Path, root_dir: Path) -> Path | None:
     return zip_path
 
 
-def main():
+def main(audit: BuildAudit):
     import argparse
     parser = argparse.ArgumentParser(description="SKC Parallel Build Runner")
     parser.add_argument("-j", "--workers", type=int, default=0, help="Number of parallel worker processes (default: auto)")
@@ -210,7 +215,7 @@ def main():
         # Run PyInstaller tasks concurrently across worker threads
         with ThreadPoolExecutor(max_workers=max_workers) as executor:
             futures = [
-                executor.submit(run_pyinstaller, spec, work, out_dir)
+                executor.submit(run_pyinstaller, spec, work, out_dir, audit.folder)
                 for spec, work in tasks
             ]
             for f in futures:
@@ -231,6 +236,9 @@ def main():
         sum_task_time = sum(r[2] for r in results)
     else:
         print("  [*] Running in --package-only mode: skipping PyInstaller binary build.")
+
+    audit.inspect_binaries(dist_dir)
+    audit.verify_translation(dist_dir)
 
     # Post-build packaging
     branding_dir = dist_dir / "branding"
@@ -268,6 +276,7 @@ def main():
     zip_file = None
     if not args.no_zip:
         zip_file = create_distribution_zip(dist_dir, root_dir)
+    audit.record_distribution(dist_dir)
 
     print("\n" + "=" * 70)
     print("  [SUCCESS] BUILD & PACKAGING COMPLETED!")
@@ -293,4 +302,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    with BuildAudit(Path(__file__).resolve().parent) as audit:
+        main(audit)

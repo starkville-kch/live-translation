@@ -7,6 +7,8 @@ async (page) => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/live') {
       await route.fulfill({path: 'app/templates/attendee.html', contentType: 'text/html; charset=utf-8'});
+    } else if (path === '/static/js/playback_diagnostics.js') {
+      await route.fulfill({path: 'app/static/js/playback_diagnostics.js', contentType: 'text/javascript'});
     } else if (path === '/api/languages') {
       await route.fulfill({json: {available: [{code: 'en', name: 'English', native_name: 'English'},
         {code: 'zh', name: 'Chinese', native_name: '中文'}], active_targets: ['en', 'zh'], selected_targets: ['en', 'zh'], supported_targets: ['en', 'zh']}});

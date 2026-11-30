@@ -36,6 +36,7 @@ const btnShutdown       = document.getElementById('btn-shutdown');
 const preview           = document.getElementById('preview');
 const previewWrap       = document.getElementById('preview-wrap');
 const logEl             = document.getElementById('log');
+const logLatest         = document.getElementById('log-latest');
 const modal             = document.getElementById('earphone-modal');
 const btnAudio          = document.getElementById('btn-audio');
 const previewMonitorTargetWrap  = document.getElementById('preview-monitor-target-wrap');
@@ -47,7 +48,13 @@ const btnRefreshDevices = document.getElementById('btn-refresh-devices');
 
 
 const SESSION_COLOR = { connected:'ok', reconnecting:'warn', failed:'err', connecting:'warn', stopped:'' };
-const AUDIO_COLOR   = { connected:'ok', no_signal:'warn', disconnected:'err', stopped:'' };
+const audioStates = {
+  connected:    {ko: '수신 중', en: 'Receiving', tone: 'ok'},
+  no_signal:    {ko: '신호 없음', en: 'No signal', tone: 'warn'},
+  disconnected: {ko: '연결 끊김', en: 'Disconnected', tone: 'err'},
+  stopped:      {ko: '대기', en: 'Standby', tone: ''},
+  unavailable:  {ko: '상태 확인 불가', en: 'Status unavailable', tone: 'warn'},
+};
 
 function formatDuration(totalSeconds) {
   const m = Math.floor(totalSeconds / 60);
@@ -698,22 +705,22 @@ if (btnTestModel) {
 // ============================================================
 // ATTENDEE ACCESS & QR MANAGEMENT
 // ============================================================
+const qrLocalHost = document.getElementById('qr-local-host');
+qrLocalHost.textContent = document.getElementById('modal-qr-local-url').host;
+
 function updateModalQrUrls() {
   const pubUrlEl = document.getElementById('modal-qr-public-url');
   const locUrlEl = document.getElementById('modal-qr-local-url');
   const pubImgEl = document.getElementById('modal-qr-public-img');
   const locImgEl = document.getElementById('modal-qr-local-img');
 
-  const pubLink = lastPublicUrl || 'https://live.starkvillekoreanchurch.org';
-  const locLink = lastLocalUrl || 'http://skc.local:8080';
-
-  if (pubUrlEl) {
-    pubUrlEl.textContent = pubLink;
-    pubUrlEl.href = pubLink;
+  if (pubUrlEl && lastPublicUrl) {
+    pubUrlEl.textContent = lastPublicUrl;
+    pubUrlEl.href = lastPublicUrl;
   }
-  if (locUrlEl) {
-    locUrlEl.textContent = locLink;
-    locUrlEl.href = locLink;
+  if (locUrlEl && lastLocalUrl) {
+    locUrlEl.textContent = lastLocalUrl;
+    locUrlEl.href = lastLocalUrl;
   }
   if (pubImgEl) {
     pubImgEl.src = '/api/qr.png?type=public&v=' + Date.now();
@@ -900,18 +907,22 @@ window.closeDualQrModal = closeDualQrModal;
 window.copyPublicLink = copyPublicLink;
 window.copyModalUrl = copyModalUrl;
 
-// Foldable cards (QR & Log)
-['qr-toggle', 'log-toggle'].forEach(id => {
-  const el = document.getElementById(id);
-  if (el) {
-    el.addEventListener('click', function() {
-      this.classList.toggle('open');
-      const bodyId = id === 'qr-toggle' ? 'qr-body' : 'log-body';
-      const body = document.getElementById(bodyId);
-      if (body) body.classList.toggle('hidden');
-    });
-  }
-});
+/** @param {HTMLElement} button @param {boolean} expanded */
+function setCardExpanded(button, expanded) {
+  const body = document.getElementById(button.getAttribute('aria-controls'));
+  body.classList.toggle('hidden', !expanded);
+  button.classList.toggle('open', expanded);
+  button.setAttribute('aria-expanded', String(expanded));
+}
+for (const button of document.querySelectorAll('#qr-toggle, #log-toggle')) {
+  button.addEventListener('click', () => setCardExpanded(button, button.getAttribute('aria-expanded') !== 'true'));
+}
+const qrToggle = document.getElementById('qr-toggle');
+const stackedConsole = window.matchMedia('(max-width: 980px)');
+if (qrToggle) {
+  setCardExpanded(qrToggle, !stackedConsole.matches);
+  stackedConsole.addEventListener('change', event => setCardExpanded(qrToggle, !event.matches));
+}
 
 // ============================================================
 // STATUS / TELEMETRY
@@ -938,6 +949,7 @@ if (logEl) {
   });
 }
 
+/** @param {{ts: number, icon: string, message: string, details?: Object}} ev */
 function appendLogEvent(ev) {
   if (!logEl) return;
   const placeholder = logEl.querySelector('.log-placeholder');
@@ -948,7 +960,13 @@ function appendLogEvent(ev) {
   d.className = 'log-entry' + (hasDetails ? ' has-details' : '');
 
   const mainLine = document.createElement('div');
-  mainLine.textContent = fmtTs(ev.ts) + ' ' + ev.icon + ' ' + ev.message + (hasDetails ? ' ▸' : '');
+  const summary = fmtTs(ev.ts) + ' ' + ev.icon + ' ' + ev.message;
+  mainLine.textContent = summary + (hasDetails ? ' ▸' : '');
+  if (logLatest) {
+    logLatest.textContent = summary;
+    logLatest.title = summary;
+    logLatest.dataset.category = ev.category || '';
+  }
   d.appendChild(mainLine);
 
   if (hasDetails) {
@@ -968,12 +986,14 @@ function appendLogEvent(ev) {
   if (!userScrolledUp) logEl.scrollTop = logEl.scrollHeight;
 }
 
+/** Append previously unseen events in the order issued by the server. @returns {Promise<void>} */
 async function pollEvents() {
   try {
     const data = await fetch('/api/events?since=' + lastEventId).then(r => r.json());
-    if (data.events && data.events.length > 0) {
-      data.events.forEach(appendLogEvent);
-      lastEventId = data.latest_id;
+    for (const event of data.events || []) {
+      if (event.id <= lastEventId) continue;
+      appendLogEvent(event);
+      lastEventId = event.id;
     }
   } catch {}
 }
@@ -993,6 +1013,39 @@ function startStatusPoll() {
   polling = setInterval(pollStatus, 1000);
 }
 
+/** @param {{status: string, device?: string, level: number} | undefined} audio */
+function renderInputSignal(audio) {
+  const lang = getOperatorUiLanguage();
+  const state = audioStates[audio?.status] || audioStates.unavailable;
+  const label = document.getElementById('stat-audio');
+  label.textContent = state[lang];
+  label.className = state.tone;
+  label.title = audio?.device || '';
+  const level = Number.isFinite(audio?.level) ? Math.round(Math.max(0, Math.min(100, audio.level))) : null;
+  const bar = document.getElementById('stat-level-bar');
+  bar.style.width = (level ?? 0) + '%';
+  if (level === null) bar.parentElement.removeAttribute('aria-valuenow');
+  else bar.parentElement.setAttribute('aria-valuenow', String(level));
+  document.getElementById('stat-level-val').textContent = level === null ? '—' : level + '%';
+}
+
+/** Format measured round-trip times for the operator's configured routes.
+ * @param {{local_rtt_ms?: number|null, public_rtt_ms?: number|null}|undefined} telemetry
+ * @param {boolean} hasPublic @returns {string}
+ */
+function networkSummary(telemetry, hasPublic) {
+  const en = getOperatorUiLanguage() === 'en';
+  const local = telemetry?.local_rtt_ms;
+  const remote = telemetry?.public_rtt_ms;
+  if (!Number.isFinite(local) && !(hasPublic && Number.isFinite(remote))) {
+    return en ? 'Awaiting RTT' : 'RTT 측정 대기';
+  }
+  const time = ms => Number.isFinite(ms) ? Math.round(ms) + ' ms' : '—';
+  const routes = [(en ? 'Local ' : '현장 ') + time(local)];
+  if (hasPublic) routes.push('HTTPS ' + time(remote));
+  return 'RTT · ' + routes.join(' · ');
+}
+
 /** Refresh operator status and target visibility. @returns {Promise<void>} */
 async function pollStatus() {
   let st;
@@ -1003,6 +1056,8 @@ async function pollStatus() {
     window._lastStatusSnapshot = st;
   } catch (err) {
       const ssAudio = document.getElementById('ss-audio');
+      renderInputSignal(undefined);
+      document.getElementById('network-summary').textContent = getOperatorUiLanguage() === 'en' ? 'Status unavailable' : '상태 확인 불가';
       if (ssAudio) ssAudio.className = 'modern-badge status-red';
       const ssTrans = document.getElementById('ss-translation');
       if (ssTrans) ssTrans.className = 'modern-badge status-red';
@@ -1034,19 +1089,11 @@ async function pollStatus() {
       hasInitializedAutoStop = true;
     }
 
-    const statLvlBar = document.getElementById('stat-level-bar');
-    if (statLvlBar) statLvlBar.style.width = st.audio.level + '%';
-    const statLvlVal = document.getElementById('stat-level-val');
-    if (statLvlVal) statLvlVal.textContent = Math.round(st.audio.level) + '%';
-
-    const auEl = document.getElementById('stat-audio');
-    if (auEl) {
-      auEl.textContent = st.audio.status + (st.audio.device ? ' — ' + st.audio.device : '');
-      auEl.className = 'sg-val ' + (AUDIO_COLOR[st.audio.status] || '');
-    }
+    renderInputSignal(st.audio);
 
     // Telemetry & Latency Breakdown
     const isEn = getOperatorUiLanguage() === 'en';
+    document.getElementById('network-summary').textContent = networkSummary(st.telemetry, st.has_public_domain);
     if (st.telemetry) {
       const t = st.telemetry;
       const gLatEl = document.getElementById('stat-gemini-lat');
@@ -1096,7 +1143,10 @@ async function pollStatus() {
     }
 
     const modelNameEl = document.getElementById('stat-model-name');
-    if (modelNameEl && st.session?.model) modelNameEl.textContent = st.session.model;
+    if (modelNameEl && st.session?.model) {
+      modelNameEl.textContent = st.session.model;
+      modelNameEl.title = st.session.model;
+    }
     const modelStatusEl = document.getElementById('stat-model-status');
     if (modelStatusEl && !isTestingModel) {
       const failed = st.session?.status === 'failed';
@@ -1127,6 +1177,7 @@ async function pollStatus() {
     const localLiveLink = st.live_url_local || st.live_url_fallback || 'http://skc.local:8080';
 
     const urlChanged = (publicLiveLink !== lastPublicUrl || localLiveLink !== lastLocalUrl);
+    if (localLiveLink !== lastLocalUrl) qrLocalHost.textContent = new URL(localLiveLink).host;
     lastPublicUrl = publicLiveLink;
     lastLocalUrl = localLiveLink;
 
@@ -1183,8 +1234,6 @@ async function pollStatus() {
     const hasPub = (st.has_public_domain !== false && st.tunnel_enabled !== false);
     const ssPublic = document.getElementById('ss-public');
     const qrTabs = document.getElementById('qr-access-tabs');
-    const btnDualKo = document.getElementById('btn-dual-qr-label-ko');
-    const btnDualEn = document.getElementById('btn-dual-qr-label-en');
     const modalPubCol = document.getElementById('modal-qr-public-col');
     const telemPubBox = document.getElementById('telemetry-public-box');
     const telemNetGrid = document.getElementById('telemetry-network-grid');
@@ -1195,8 +1244,6 @@ async function pollStatus() {
       if (modalPubCol) modalPubCol.style.display = 'none';
       if (telemPubBox) telemPubBox.style.display = 'none';
       if (telemNetGrid) telemNetGrid.style.gridTemplateColumns = '1fr';
-      if (btnDualKo) btnDualKo.textContent = '현장 Wi-Fi QR 안내문 인쇄';
-      if (btnDualEn) btnDualEn.textContent = 'Print Local Wi-Fi Poster';
       if (currentQrMode !== 'local') {
         switchQrMode('local');
       }
@@ -1206,8 +1253,6 @@ async function pollStatus() {
       if (modalPubCol) modalPubCol.style.display = 'flex';
       if (telemPubBox) telemPubBox.style.display = 'block';
       if (telemNetGrid) telemNetGrid.style.gridTemplateColumns = '1fr 1fr';
-      if (btnDualKo) btnDualKo.textContent = '공용 & 현장 QR 둘 다 보기 (인쇄용)';
-      if (btnDualEn) btnDualEn.textContent = 'View Both QR Codes (Printable)';
 
       const publicMap = {available:'status-green', reconnecting:'status-yellow', unavailable:'status-red'};
       if (st.tunnel_ready) {
@@ -1260,6 +1305,28 @@ function renderOutputVisibility(st) {
 // ============================================================
 let audioCtx = null, gainNode = null, audioEnabled = false, audioWs = null, nextPlayAt = 0;
 const scheduledAudio = new Set();
+let playbackTelemetryWs = null;
+const playbackDiagnostics = new window.PlaybackDiagnostics(() => ({
+  page: 'operator', target: _monitorTarget || 'en',
+  queue_audio_s: audioCtx ? Math.max(0, nextPlayAt - audioCtx.currentTime) : 0,
+  sources: scheduledAudio.size, context_state: audioCtx ? audioCtx.state : 'unavailable'
+}), sendPlaybackReport);
+
+/** Send measurements over the existing telemetry endpoint. @param {object} report Timing report. @returns {boolean} */
+function sendPlaybackReport(report) {
+  if (!playbackTelemetryWs || playbackTelemetryWs.readyState >= 2) {
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const ws = new WebSocket(proto + '//' + location.host + '/ws/telemetry');
+    playbackTelemetryWs = ws;
+    ws.onopen = () => playbackDiagnostics.report('start');
+    ws.onerror = () => {};
+  }
+  if (playbackTelemetryWs.readyState !== WebSocket.OPEN) return false;
+  try {
+    playbackTelemetryWs.send(JSON.stringify(report));
+    return true;
+  } catch (_) { return false; }
+}
 const SAMPLE_RATE = 24000;
 
 function ensureAudioCtx() {
@@ -1306,6 +1373,7 @@ function playPCM16(arrayBuffer) {
   if (nextPlayAt < now) nextPlayAt = now + 0.05;
   src.start(nextPlayAt);
   nextPlayAt += buf.duration;
+  playbackDiagnostics.observe(arrayBuffer.byteLength);
 }
 
 /** Stop audio already scheduled before a mute boundary. @returns {void} */
@@ -1544,14 +1612,23 @@ function disconnectAudio() {
 function enableAudio() {
   ensureAudioCtx();
   audioEnabled = true;
+  playbackDiagnostics.start();
+  playbackDiagnostics.report('start');
   connectAudio();
   renderAudioButton();
   if (modal) modal.classList.add('hidden');
 }
 
+/** Stop monitoring immediately, including audio already scheduled. @returns {void} */
 function disableAudio() {
+  playbackDiagnostics.stop();
   audioEnabled = false;
   disconnectAudio();
+  clearScheduledAudio();
+  if (playbackTelemetryWs) {
+    playbackTelemetryWs.close();
+    playbackTelemetryWs = null;
+  }
   renderAudioButton();
 }
 
@@ -1604,6 +1681,15 @@ if (monitorTargetSelect) {
 let pairs = [];
 let livePair = null;
 const MAX_PAIRS = 50;
+
+/** Resize the focused preview with the keyboard. @param {KeyboardEvent} event */
+function resizePreviewWithKeyboard(event) {
+  if (!previewWrap || !event.altKey || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+  event.preventDefault();
+  const step = event.key === 'ArrowDown' ? 24 : -24;
+  previewWrap.style.height = (previewWrap.offsetHeight + step) + 'px';
+}
+previewWrap?.addEventListener('keydown', resizePreviewWithKeyboard);
 
 function getOrCreateLivePair() {
   if (livePair) return livePair;

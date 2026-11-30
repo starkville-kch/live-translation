@@ -2,7 +2,7 @@
 
 **Installation and first-use guide**
 
-v3.4.7 · November 23, 2026
+Development version after v3.4.7 · November 29, 2026
 
 SKC Live Translation is a Windows application that provides live captions and spoken translation during worship. You can use it at your church by entering your church name, logo, and local address during setup.
 
@@ -155,11 +155,10 @@ Choose A4 or Letter paper and check that the handout fits on one page. You can p
 
 If you only need the image, use `qr_local.png`.
 
-While the application is running, you can also save or print the QR code from **Attendee Access QR** on the operator console:
+On the operator console, look for **Attendee access** below the translation languages. On a narrow screen, tap **QR code** to show it. If public access is configured, select **Local Wi-Fi** for phones on the church network.
 
 - Right-click the QR image and choose **Save image as**.
-- Click **Print Local Wi-Fi Poster**, then **Print Poster** in the window that opens.
-- If public access is configured, select **Local Wi-Fi**. The print button may be labeled **View Both QR Codes (Printable)**.
+- To print a handout, click **Print poster**, then **Print Poster** in the window that opens. You can reuse printed handouts as long as the address stays the same.
 
 The QR code contains the address of the translation screen. Attendees should join the church Wi-Fi before scanning it. Scanning the QR code does not connect a phone to Wi-Fi automatically.
 
@@ -171,7 +170,9 @@ On the PC, open:
 SKC_translation.exe
 ```
 
-When the operator console opens, select the microphone you will use and click **Start Translation**. Say a sentence or two in the languages used during your service and check the source text and translation.
+Select your microphone at the top of the console and click **Start Translation**. Say a sentence and watch the level meter beside the microphone. Check the original and translated captions in the preview. Click **Attendee view** in the preview to see what listeners see.
+
+![Operator console during a service, with microphone level, caption preview, and local Wi-Fi QR code](../app/operator_screen_en.png)
 
 Connect a phone to the church Wi-Fi and scan the QR code. Check that captions appear and translated audio plays. Please use earphones for translated audio.
 

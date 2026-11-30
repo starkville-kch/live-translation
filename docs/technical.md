@@ -464,6 +464,21 @@ async def my_endpoint():
 5. **이벤트 정합성 및 Unknown 버킷 (Eventual Consistency & Unknown Bucket)**:
    - SSE 브로드캐스트 연결 큐(`total_listeners`)와 텔레메트리 WebSocket 수신 간의 네트워크 시차를 흡수하기 위해 `local_listeners + public_listeners + unknown_listeners == total_listeners` 항등식을 유지합니다.
 
+### 듣기 지연 진단 (2026-11-29)
+
+운영자·참석자 화면은 듣는 동안 `PlaybackDiagnostics`로 현재 재생 예약 길이와 2초 타이머의 지연을 측정합니다. 30초마다 기존 `/ws/telemetry`로 보내며 서버는 유효한 숫자·고정 상태값만 `ops.log`의 `Playback diagnostics` 행에 기록합니다. 시작·종료 경계에도 보고하며, 연결별 과도한 반복 기록은 제한합니다. 음성 파형 분석이나 오프라인 분석 작업을 실행하지 않습니다.
+
+| 필드 | 의미와 해석 |
+|---|---|
+| `queue_audio_s`, `queue_peak_s` | 브라우저가 이미 예약한 음성의 현재·구간 최대 길이입니다. 네트워크에서 아직 받지 못한 음성은 포함하지 않습니다. |
+| `received_audio_s` | 해당 보고 구간에 재생 예약한 PCM의 길이입니다. 음성을 새로 합성하거나 저장하지 않습니다. |
+| `main_thread_lag_ms` | 2초 타이머가 예정 시각보다 늦게 실행된 최대 시간입니다. CPU 사용률이나 전체 통역 지연을 뜻하지 않습니다. |
+| `context_state`, `visibility` | 오디오 중단 상태와 탭의 표시 상태입니다. 숨긴 탭의 타이머 지연을 CPU 과부하로 단정하지 않도록 함께 확인합니다. |
+
+사용자 결정에 따라 이 측정 기능은 오래 밀린 음성을 자동으로 건너뛰지 않습니다. 듣기 끄기는 예약된 음성까지 즉시 취소합니다. 기존 서버·입력 대기열의 용량 초과 처리는 별개이므로 모든 과부하 상황에서 무손실을 보증하지는 않습니다.
+
+재현 시 발생 시각, 작업 관리자의 전체 CPU와 EXE·브라우저별 사용률, `ops.log`, 해당 녹음 메타데이터를 함께 확인합니다. 기존 `Capture diagnostics`는 입력 캡처 시간을, 새 행은 브라우저의 재생 대기를 설명합니다. 어느 한쪽 수치만으로 마이크·USB·컴퓨터·네트워크 중 원인을 확정하지 않습니다. Celeron PC의 실제 부하와 재생 지연은 아직 측정하지 못했습니다.
+
 ### 운영자 콘솔 이중 언어 현지화 원칙 (Bilingual Parity)
 - 모든 UI 요소는 `data-lang="ko"`와 `data-lang="en"` 요소를 동시에 유지해야 하며, 런타임 텍스트 동적 치환 시에도 순수 단일 언어 문자열로 innerHTML/textContent를 덮어쓰지 않고 이중 언어 태그를 보존하거나 `getOperatorUiLanguage()`를 검사하여 일치시킵니다.
 - `<option>` 태그의 언어 표시는 해당 선택기를 갱신하는 JavaScript에서 `option.textContent`로 처리합니다. 고정 모델명에는 드롭다운을 사용하지 않습니다.

@@ -21,7 +21,7 @@ def prepare(source: Path, output: Path, root: Path, language: str) -> tuple[Path
     work.mkdir(parents=True, exist_ok=True)
     template = Path(__file__).with_name("templates") / "installation_guide.html"
     body = MarkdownIt("commonmark", {"html": False}).render(source.read_text(encoding="utf-8"))
-    for asset_name in ("setup_screen.png", "operator_screen.png"):
+    for asset_name in ("setup_screen.png", "operator_screen_en.png" if language == "en" else "operator_screen.png"):
         src_asset = root / "app" / asset_name
         if src_asset.is_file():
             dst_asset = work / "app" / asset_name

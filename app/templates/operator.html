@@ -15,8 +15,8 @@
 {% include "operator/_header_status.html" %}
 
 <main>
-
   <div class="col-left">
+    {% include "operator/_service_control.html" %}
 
     <!-- Status (compact dashboard card) -->
     <div class="card" id="status-card">
@@ -24,8 +24,8 @@
         <span class="tooltip">
           <span data-lang="ko">상태 모니터</span>
           <span data-lang="en">System Status</span>
-          <span class="tooltiptext" data-lang="ko">현재 번역 시스템의 오디오, Gemini AI 연결, 세션 통계를 실시간으로 표시합니다.</span>
-          <span class="tooltiptext" data-lang="en">Real-time status of audio input, Gemini AI connection, and session statistics.</span>
+          <span class="tooltiptext" data-lang="ko">통역 모델, 네트워크 지연, 세션 통계를 확인합니다.</span>
+          <span class="tooltiptext" data-lang="en">Translation model, network latency, and session statistics.</span>
         </span>
       </h2>
       <div class="stat-grid">
@@ -39,15 +39,19 @@
       <div class="preview-header-row">
         <h2>
           <span class="tooltip">
-            <span data-lang="ko">실시간 자막 미리보기</span>
-            <span data-lang="en">Live Captions Preview</span>
-            <span class="tooltiptext" data-lang="ko">Gemini가 번역한 실시간 발화와 통역 자막을 확인합니다.</span>
-            <span class="tooltiptext" data-lang="en">Live paired source speech and translated captions from Gemini.</span>
+            <span id="preview-name"><span data-lang="ko">실시간 자막 미리보기</span><span data-lang="en">Live Captions Preview</span></span>
+            <span class="tooltiptext" data-lang="ko">발화와 통역 자막을 확인합니다. 오른쪽 아래 모서리를 끌어 높이를 조절하거나, 미리보기에 초점을 둔 뒤 Alt와 위·아래 방향키를 함께 누르세요.</span>
+            <span class="tooltiptext" data-lang="en">Read the original speech and translation. Drag the lower-right corner to resize, or focus the preview and press Alt with the up or down arrow.</span>
           </span>
         </h2>
 
         <!-- Header Right: Unified Monitor Controls (Target Selector + Squeezed Audio Playback) -->
         <div class="preview-monitor-controls">
+          <a class="attendee-view-link" href="/live" target="_blank" rel="noopener">
+            <span data-lang="ko">참석자 화면</span>
+            <span data-lang="en">Attendee view</span>
+            <span aria-hidden="true">↗</span>
+          </a>
           <!-- Unified Monitor Target Selector (hidden when <= 1 active target) -->
           <div id="preview-monitor-target-wrap" class="monitor-target-wrap" style="display: none;">
             <label for="monitor-target-select" class="monitor-target-label">
@@ -74,7 +78,7 @@
           </div>
         </div>
       </div>
-      <div id="preview-wrap"><div id="preview"></div></div>
+      <div id="preview-wrap" role="region" aria-labelledby="preview-name" tabindex="0" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"><div id="preview"></div></div>
     </div>
 
     <!-- Control bar (Status + Fixed Action Buttons) -->
@@ -117,7 +121,7 @@
     </div>
 
     <!-- Auto-Stop + Exit System side by side -->
-    <div style="margin-top: 8px; display: flex; align-items: center; gap: 8px;">
+    <div class="service-tools-row">
       <div style="flex: 1.3; display: flex; align-items: center; gap: 6px; background: #f8fafc; border: 1px solid var(--color-warm-200); border-radius: 6px; padding: 4px 8px;">
         <span class="tooltip" style="display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: var(--color-navy-900); white-space: nowrap; cursor: help;">
           <svg style="width: 14px; height: 14px; stroke-width: 2.2;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
@@ -129,7 +133,7 @@
           <span class="tooltiptext" data-lang="ko" style="left: 0; margin-left: 0;">설정한 시간 동안 음성(설교/말씀)이 감지되지 않으면 서비스를 자동으로 안전하게 종료합니다.</span>
           <span class="tooltiptext" data-lang="en" style="left: 0; margin-left: 0;">Automatically stops translation service after this duration of continuous silence.</span>
         </span>
-        <select id="auto-stop-select" style="font-size: 11px; font-weight: 600; padding: 4px 6px; flex: 1; min-width: 0; border: 1px solid #cbd5e1; border-radius: 4px; background: #ffffff;">
+        <select id="auto-stop-select">
           <option value="0">Off</option>
           <option value="1">1 Min (Test)</option>
           <option value="5">5 Min</option>
@@ -154,7 +158,7 @@
     </div>
 
     <!-- Quick Folder Access (Transcripts & Audio Recordings) -->
-    <div style="margin-top: 8px; display: flex; align-items: center; gap: 8px;">
+    <div class="service-tools-row">
       <span class="tooltip" style="flex: 1; border-bottom: none;">
         <button type="button" id="btn-open-sessions-dir" class="secondary" style="width: 100%; font-size: 12px; font-weight: 600; padding: 6px 10px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;">
           <span>📁</span>
@@ -175,14 +179,13 @@
       </span>
     </div>
 
+    {% include "operator/_event_log.html" %}
   </div><!-- /col-left -->
 
-  <!-- Right lane: input device, translation languages, access QR, event log -->
+  <!-- Language setup and attendee access. -->
   <div class="col-side">
-    {% include "operator/_service_control.html" %}
     {% include "operator/_language_targets.html" %}
     {% include "operator/_attendee_access.html" %}
-    {% include "operator/_event_log.html" %}
   </div><!-- /col-side -->
 
 </main>
@@ -191,6 +194,7 @@
 {% include "operator/_manage_languages_modal.html" %}
 {% include "operator/_dual_qr_modal.html" %}
 
+<script src="/static/js/playback_diagnostics.js{% if build_id %}?v={{ build_id }}{% endif %}"></script>
 <script src="/static/js/operator.js{% if build_id %}?v={{ build_id }}{% endif %}"></script>
 </body>
 </html>

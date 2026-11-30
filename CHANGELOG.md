@@ -5,6 +5,22 @@ All notable changes to the Starkville Korean Church Live Translation System will
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- Grouped microphone selection, capture status, and the input level meter at the top left of the operator console. The attendee QR code opens by default in the two-column layout. Operators can print the poster below the translation languages or open the attendee page from the caption preview.
+- Made the caption preview vertically resizable and moved the event log below the folder buttons. The folded network and event panels show measured round-trip times and the latest event, respectively.
+- Reduced the space used by attendee controls and status messages so listeners can read more captions at their chosen font size.
+
+### Fixed
+- Bundled PyAudio's paired PortAudio DLL and rejected incomplete build environments, fixing missing audio inputs on computers without the developer's Conda runtime.
+- Used a dedicated frozen device-probe command for input refresh instead of launching the application with Python's `-c` argument. Preserved the original PyAudio initialization error in operations logs.
+- Stopped already scheduled monitoring audio immediately when the operator turns listening off.
+
+### Added
+- Recorded dependency versions, bundled file/native hashes, build logs and offline frozen audio-device verification for every build attempt. Packaging now stops when the native audio check fails.
+- Logged browser playback backlog, peak backlog, audio state, tab visibility and main-thread timing delays while listening. Kept queued playback intact rather than automatically skipping delayed audio.
+
 ## [3.4.7] - 2026-11-23
 
 ### Fixed

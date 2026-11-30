@@ -16,6 +16,12 @@ The host/port are read from ``config.yaml`` → ``network`` section.
 Do NOT run ``--reload`` in production; the audio capture thread does not
 survive hot-reload safely.
 """
+if __name__ == "__main__":
+    import sys
+    if sys.argv[1:] == ["--audio-devices-json"]:
+        from app.audio_devices import main as audio_devices_main
+        raise SystemExit(audio_devices_main())
+
 from app.startup_timing import complete, phase, timed
 
 if __name__ == "__main__":

@@ -1,15 +1,16 @@
 <!-- Attendee Access Card (Public HTTPS & Local Wi-Fi QR Codes) -->
 <div class="card">
-  <h2 class="card-toggle open" id="qr-toggle">
-    <span class="tooltip tooltip-left">
-      <span data-lang="ko">접속 QR 코드</span>
-      <span data-lang="en">Attendee Access QR</span>
-      <span class="tooltiptext" data-lang="ko">참석자들이 스마트폰으로 스캔하여 실시간 통역(/live)에 접속할 수 있는 공용 HTTPS 및 현장 Wi-Fi QR 코드입니다.</span>
-      <span class="tooltiptext" data-lang="en">QR codes for attendees to scan and access live captions & audio via Public HTTPS or Local Wi-Fi.</span>
-    </span>
-    <span class="chevron">▼</span>
-  </h2>
-  <div class="card-body" id="qr-body">
+  <div class="qr-access-actions">
+    <h2><span data-lang="ko">참석자 접속</span><span data-lang="en">Attendee access</span></h2>
+    <button type="button" id="qr-toggle" aria-expanded="false" aria-controls="qr-body">
+      <span data-lang="ko">QR 코드</span><span data-lang="en">QR code</span>
+      <span class="qr-chevron" aria-hidden="true">▾</span>
+    </button>
+    <button type="button" onclick="openDualQrModal()" aria-haspopup="dialog">
+      <span data-lang="ko">안내문 인쇄</span><span data-lang="en">Print poster</span>
+    </button>
+  </div>
+  <div class="card-body hidden" id="qr-body">
     <!-- Network Mode Segmented Tabs -->
     <div class="segmented-control" id="qr-access-tabs" style="{% if has_public_domain %}display:flex;{% else %}display:none;{% endif %} width:100%; margin-bottom:10px;">
       <input type="radio" name="qr-view-mode" id="qr-tab-public" value="public"{% if has_public_domain %} checked{% endif %} onchange="switchQrMode('public')">
@@ -30,11 +31,12 @@
         </svg>
         <span data-lang="ko">현장 Wi-Fi</span>
         <span data-lang="en">Local Wi-Fi</span>
+        <span id="qr-local-host"></span>
       </label>
     </div>
 
     <!-- Main QR Card Box -->
-    <div style="background:#ffffff; border-radius:8px; padding:12px; border:1px solid var(--color-warm-200); text-align:center; margin-bottom:10px;">
+    <div class="qr-code-panel">
       <!-- Active Mode Pill (Centered Block Line) -->
       <div style="display:block; text-align:center; margin-bottom:8px;">
         <div id="qr-active-pill" style="display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:700; color:var(--color-navy-900); background:var(--color-navy-50); border:1px solid var(--color-warm-200); border-radius:4px; padding:2px 8px;">
@@ -45,7 +47,7 @@
       </div>
 
       <!-- QR Code Image (Centered Block Line) -->
-      <div style="position:relative; display:block; max-width:220px; width:100%; margin:0 auto 10px auto;">
+      <div class="qr-code-image">
         <img id="qr-img" src="/api/qr.png?type={% if has_public_domain %}public{% else %}local{% endif %}" alt="Attendee Access QR Code" style="width:100%; height:auto; display:block; border-radius:6px; margin:0 auto; border: 1px solid var(--color-gold-500);">
         <button type="button" id="btn-enlarge-qr" onclick="openDualQrModal()" title="크게 보기 / 안내문 인쇄" style="position:absolute; bottom:6px; right:6px; width:26px; height:26px; padding:0; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,0.92); border:1px solid #cbd5e1; border-radius:4px; cursor:pointer; color:var(--color-navy-800);" aria-label="Enlarge QR codes">
           <svg style="width:13px; height:13px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -67,18 +69,6 @@
         <span data-lang="ko">{% if has_public_domain %}📱 LTE/5G 및 외부 참석자 스캔{% else %}📶 교회 내부 Wi-Fi 연결 시 즉시 접속 (초저지연){% endif %}</span>
         <span data-lang="en">{% if has_public_domain %}📱 Cellular Data (LTE/5G) & Remote{% else %}📶 Connects over Church Wi-Fi (Ultra-low latency){% endif %}</span>
       </div>
-    </div>
-
-    <!-- Dual QR Modal Trigger Link -->
-    <div style="margin-top:8px; text-align:right;">
-      <button type="button" onclick="openDualQrModal()" style="width:auto; background:none; border:none; color:var(--color-navy-700); font-size:11px; font-weight:600; text-decoration:underline; cursor:pointer; padding:2px 4px; display:inline-flex; align-items:center; gap:4px;">
-        <svg style="width:12px; height:12px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
-          <line x1="12" y1="3" x2="12" y2="21"/>
-        </svg>
-        <span id="btn-dual-qr-label-ko" data-lang="ko">{% if has_public_domain %}공용 & 현장 QR 둘 다 보기 (인쇄용){% else %}현장 Wi-Fi QR 안내문 인쇄{% endif %}</span>
-        <span id="btn-dual-qr-label-en" data-lang="en">{% if has_public_domain %}View Both QR Codes (Printable){% else %}Print Local Wi-Fi Poster{% endif %}</span>
-      </button>
     </div>
   </div>
 </div>

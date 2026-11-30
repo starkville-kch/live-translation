@@ -3,6 +3,40 @@
 
 단일 `.exe` 빌드 과정에서 시도하고 실패하고 성공한 내용을 기록합니다. 재빌드 시 참고하세요.
 
+## `/project-docs` 마무리와 운영 폴더 갱신
+
+문서 정리를 마칠 때마다 운영 폴더의 실행 파일과 사용 안내서가 현재 소스와 맞는지 확인합니다. 운영 폴더의 실제 경로는 프로젝트의 `.agent/agent.md`에 있습니다.
+
+운영 파일을 교체하기 전에 “현재 `live_translation_exe` 버전을 이번 안정본으로 `live_translation_exe_prev`에 보관할까요, 아니면 기존 복구본을 유지할까요?”라고 묻고 답을 기다립니다. 현재 버전을 보관하기로 하면 먼저 복구본을 복사하고 파일 해시를 확인한 뒤 운영 폴더를 갱신합니다. 기존 복구본을 유지하기로 하면 운영 폴더만 갱신합니다.
+
+- **PDF만 바뀌었을 때**는 해당 언어의 PDF를 다시 생성해 운영 폴더에 복사합니다. README처럼 배포하지 않는 문서만 바뀌었고 설치본도 이미 최신이면 확인 결과만 기록합니다.
+- **EXE에 포함되는 파일이 바뀌었을 때**는 아래 빌드 절차로 다시 빌드하고 검증한 실행 파일을 설치합니다. 운영자·참석자 화면과 `how_to_use.html`도 해당합니다. HTML 가이드는 운영 폴더의 독립 파일과 EXE에서 여는 가이드를 함께 갱신합니다.
+- 복사 후 설치 파일의 SHA-256을 검증한 빌드 및 안내서와 대조합니다. 기존 설정, 키, 브랜딩, QR 코드, 녹음, 로그와 이전 안정본은 보존합니다.
+
+## 2026-11-29 PyAudio 현장 실패와 빌드 통과 조건
+
+11월 23일 빌드는 필드 테스트를 통과한 11월 15일 버전의 `pyaudio/portaudio.dll`을 누락했습니다. `_portaudio.cp314-win_amd64.pyd`는 이 DLL을 동적으로 불러옵니다. 두 버전의 다른 네이티브 파일은 같았지만, 최신 준비본은 218개이고 안정 버전은 219개였습니다. 개발 PC에서는 Conda 환경의 DLL을 사용해 성공했으므로 당시 HTTP 기동·소스 일치·218개 파일 비교만으로 입력 장치 기능을 검증했다는 해석은 잘못되었습니다. 아래 과거 기록은 이 제한을 전제로 읽으셔야 합니다.
+
+안정 EXE와 동일한 PYD에 동일한 DLL을 넣고 wheel의 RECORD를 다시 작성한 `pyaudio-0.2.14-1-cp314-cp314-win_amd64.whl`을 프로젝트의 `.agent/build-tools/support/wheels/`에 보관합니다. 이전의 불완전한 wheel도 실패 원인 비교용으로 보존합니다. 전용 가상환경에는 완전한 wheel을 설치하며, 스펙은 해당 패키지의 DLL을 명시적으로 수집합니다. 다른 Conda 환경의 CP311 파일을 빌리는 예전 fallback은 제거했습니다.
+
+일반 빌드는 다음 명령을 사용합니다. 두 번째 줄의 재설치는 환경을 새로 만들거나 wheel을 교체할 때만 필요합니다.
+
+```bat
+call .agent\build-tools\env\Scripts\activate.bat
+python -m pip install --no-index --no-deps --force-reinstall .agent\build-tools\support\wheels\pyaudio-0.2.14-1-cp314-cp314-win_amd64.whl
+python build_parallel.py -j 2 --no-zip
+```
+
+`build_parallel.py`는 매 시도마다 `.agent/archive/builds/<시각>/`에 `manifest.json`과 두 빌드 로그를 남깁니다. Python·패키지 버전, 소스 revision·변경 목록, 입력 해시, EXE 해시, 포함 파일·네이티브 해시와 실제 실행 결과를 기록하며 실패 기록도 유지합니다. `dist/`에는 진단 보고서를 넣지 않습니다. 직접 PyInstaller를 실행하면 이 기록 절차를 건너뛰므로 배포용 빌드는 이 진입점을 사용합니다.
+
+빌드 후 개발용 PATH·Python·Conda 환경변수와 API 키를 제거한 상태에서 실제 EXE의 `--audio-devices-json`을 실행합니다. 초기화 실패·잘못된 출력·입력 장치 없음은 검증 실패로 처리하고 패키징을 멈춥니다. 이 모드는 서버·브라우저·API를 시작하지 않습니다. 장치 새로고침도 같은 모드를 사용하며, frozen EXE에 `-c`를 전달하지 않습니다. 이와 같은 frozen worker 구분은 [PyInstaller 공식 안내](https://pyinstaller.org/en/stable/common-issues-and-pitfalls.html)에 설명되어 있습니다.
+
+이 검사는 개발 PC의 실제 장치 열거를 확인하며 교회 PC의 USB 드라이버·마이크 캡처까지 보증하지는 않습니다. 교회 PC에서는 새 후보본의 장치 선택·녹음·듣기 끄기·일시정지/재개를 확인한 뒤 안정본을 대체합니다. 이번 수정은 아직 설치본 자동 교체를 뜻하지 않습니다.
+
+관측 2026-11-29: 두 EXE를 재빌드하고 자동 게이트를 통과했습니다. 실제 번역 EXE의 앱 모듈 21개·변경 자산 6개가 소스와 같았고, 네이티브 파일 219개는 11월 15일 안정본과 해시가 모두 일치했습니다. clean-PATH 원시 입력 목록은 14개, 운영자 필터 적용 후 목록은 3개였으며 실제 관리자 화면의 새로고침·선택도 통과했습니다. 분리 HTTP 기동은 개발 PC에서 5.501초였습니다. 16kHz 모노·48kHz 스테레오의 합성 PCM을 실제 EXE로 MP3로 저장하고 전체 디코딩했습니다. 실제 마이크 캡처·교회 PC 부하·설정 GUI·전체 테스트 묶음·유료 API는 이번 검사 범위에 포함하지 않았습니다.
+
+후보 EXE SHA-256은 `88a00c5f22549b92d3f0f122e6f35086eea588762ddb328f8bd580d120aaf564`입니다. 새 ZIP·태그는 만들지 않았으며 CHANGELOG는 Unreleased에 기록했습니다. 기존 v3.4.7 안내서를 그대로 포함한 테스트 후보이므로 정식 새 버전 배포 전에는 버전·설치 안내를 함께 맞춥니다. 자동 빌드 명세는 `.agent/archive/builds/20261129_162851_117356/`, 추가 실행 검사는 `.agent/archive/2026-11-29-runtime/`에 있습니다.
+
 ## 개발 작업 폴더 규칙 (2026-11-23)
 
 빌드 도구는 `.agent/build-tools/`로 모았습니다. 전용 Python 가상환경은 `env/`, 추가 검사 패키지는 `deps/`, SDK·직접 빌드한 wheel은 `support/`에 두며 제약·동결 목록도 함께 보관합니다. 가상환경은 새 위치에 재생성했습니다. 빌드 중간 출력은 `.agent/scratch/build-temp/`, PDF·UI 검증의 전용 Chrome 프로필은 `.agent/scratch/cache/playwright/`를 사용합니다. 원본 예배 자료는 Git에서 제외한 프로젝트 루트 `/sessions/`로 이동했습니다. 실제 설치의 `logs/sessions/` 경로는 유지합니다.
@@ -565,33 +599,19 @@ UPX는 exe를 압축하지만 교회 컴퓨터처럼 신뢰 이력이 없는 기
 
 ### PyAudio 바이너리
 
-conda의 PyAudio 빌드는 PortAudio를 `_portaudio.cp311-win_amd64.pyd` 안에 정적 링크한다. 별도의 `portaudio_x64.dll`이 필요하지 않다. 스펙의 `binaries`에 명시적으로 포함한다.
+이 절은 과거 CP311 환경에 관한 기록입니다. 현재 CP314용 custom wheel의 PYD는 `portaudio.dll`을 동적으로 불러오므로 DLL을 함께 포함해야 합니다. 현재 수집·검증 절차는 문서 앞의 2026-11-29 항목을 따릅니다.
 
 ---
 
 ## 10. 재빌드 방법
 
-```bat
-build_exe.bat
-```
+현재 명령은 문서 앞의 2026-11-29 항목을 따릅니다. 직접 PyInstaller를 실행하면 빌드별 기록과 실제 EXE 장치 검증 게이트를 건너뜁니다. 기존 `build_exe.bat`에는 프로세스를 종료하는 동작도 있으므로 현재 검증 절차의 진입점으로 사용하지 않습니다.
 
-또는 직접:
-```bat
-call .agent\build-tools\env\Scripts\activate.bat
-python -m PyInstaller SKC_translation.spec --noconfirm ^
-    --workpath .agent\scratch\build-temp\translation ^
-    --distpath .agent\dist
-```
-
-모듈 누락 오류가 발생하면 패턴은 항상 같다:
-1. traceback에서 누락된 모듈 확인
-2. `skc_build`에 설치: `conda run -n skc_build pip install <모듈>`
-3. 정적 분석이 놓치는 경우 스펙 `hiddenimports`에 추가
-4. 재빌드
+모듈 누락 오류가 발생하면 원래 traceback과 빌드 기록에서 빠진 패키지·DLL을 확인합니다. 현재 전용 가상환경과 보존한 wheel·고정 버전 목록을 사용하며 공유 Conda 환경에 임의로 설치하지 않습니다. 정적 분석 문제와 실제 설치 누락을 구분한 뒤 같은 빌드 진입점으로 다시 검증합니다.
 
 ---
 
-## 11. `skc_build` 환경 필수 패키지
+## 11. 이전 `skc_build` 환경 필수 패키지 (과거 기록)
 
 ```
 google-genai

@@ -100,6 +100,7 @@ from app.languages import (
     is_valid_language_code,
 )
 from app.logger import server_log
+from app.playback_diagnostics import parse_playback_report
 from app.model_resolver import verify_model_compatibility
 from app.operator_auth import (
     clear_auth_cookie,
@@ -821,6 +822,7 @@ async def telemetry_stream(ws: WebSocket):
     client_id: Optional[str] = None
     stop_task = asyncio.create_task(shutdown_event.wait())
     recv_task: Optional[asyncio.Task] = None
+    last_playback_report = float('-inf')
     try:
         while not shutdown_event.is_set():
             recv_task = asyncio.create_task(ws.receive_json())
@@ -865,6 +867,15 @@ async def telemetry_stream(ws: WebSocket):
                 target_lang = str(data.get("target_lang", ""))
                 if client_id and target_lang:
                     manager.primary_broadcaster.update_target(client_id, target_lang)
+            elif msg_type == "audio_playback":
+                report = parse_playback_report(data)
+                now = time.monotonic()
+                if report is not None and now - last_playback_report >= 1:
+                    last_playback_report = now
+                    server_log.info("Playback diagnostics client=%s route=%s %s",
+                                    ws.client.host if ws.client else 'unknown',
+                                    ws.scope.get('route_scope', 'local'),
+                                    json.dumps(report, ensure_ascii=True, separators=(',', ':')))
 
     except (WebSocketDisconnect, asyncio.CancelledError):
         pass
