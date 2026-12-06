@@ -5,14 +5,15 @@ All notable changes to the Starkville Korean Church Live Translation System will
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [3.4.8] - 2026-12-06
 
 ### Changed
 - Grouped microphone selection, capture status, and the input level meter at the top left of the operator console. The attendee QR code opens by default in the two-column layout. Operators can print the poster below the translation languages or open the attendee page from the caption preview.
-- Made the caption preview vertically resizable and moved the event log below the folder buttons. The folded network and event panels show measured round-trip times and the latest event, respectively.
-- Reduced the space used by attendee controls and status messages so listeners can read more captions at their chosen font size.
+- Made the caption preview vertically resizable with 36px more default height across desktop and stacked layouts, and moved the event log below the folder buttons. The folded network and event panels show measured round-trip times and the latest event, respectively.
+- Moved attendee font-size controls from a separate slider row into compact `A-`/`A+` header buttons (placing the status badge on row 1 on narrow phones) and made the top caption tip banner dismissible via a cookie that works in both local-only HTTP and public HTTPS modes.
 
 ### Fixed
+- Replaced fixed per-chunk throttle sleeps in `AudioCapture` with deadline-based `RealtimePacer` so buffered fast reads drain cleanly and Windows timer overshoot no longer accumulates into periodic MP3 silence gaps.
 - Bundled PyAudio's paired PortAudio DLL and rejected incomplete build environments, fixing missing audio inputs on computers without the developer's Conda runtime.
 - Used a dedicated frozen device-probe command for input refresh instead of launching the application with Python's `-c` argument. Preserved the original PyAudio initialization error in operations logs.
 - Stopped already scheduled monitoring audio immediately when the operator turns listening off.
