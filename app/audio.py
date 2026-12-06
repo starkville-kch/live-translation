@@ -328,6 +328,39 @@ def _rms_to_level(rms: float) -> float:
     return max(0.0, min(100.0, (db + 60) / 60 * 100))
 
 
+class RealtimePacer:
+    """Pace non-blocking audio reads to real time without accumulating drift."""
+
+    def __init__(self, chunk_seconds: float, max_catchup_seconds: float = 0.5):
+        self._chunk_seconds = chunk_seconds
+        self._max_catchup_seconds = max_catchup_seconds
+        self._deadline: float | None = None
+
+    def sleep_duration(self, read_started: float, read_ended: float) -> float:
+        """Return how long to sleep so fast reads do not outpace real time."""
+        if self._deadline is None:
+            self._deadline = read_started + self._chunk_seconds
+        else:
+            self._deadline += self._chunk_seconds
+
+        read_duration = read_ended - read_started
+        if read_duration >= self._chunk_seconds * 0.5:
+            # Normal blocking read: anchor to the hardware clock if ahead, and cap slow-clock lag.
+            if read_ended < self._deadline or read_ended > self._deadline + self._max_catchup_seconds:
+                self._deadline = read_ended
+            return 0.0
+
+        # Fast read while behind real time (e.g. draining buffered chunks after a brief stall):
+        # skip sleeping so the buffer drains and normal blocking reads resume.
+        if read_ended >= self._deadline:
+            if read_ended > self._deadline + self._max_catchup_seconds:
+                self._deadline = read_ended
+            return 0.0
+
+        # Ahead of real time (true non-blocking driver behavior): sleep only to the target deadline.
+        return self._deadline - read_ended
+
+
 @dataclass
 class CaptureTiming:
     """Cumulative native-input measurements, logged once a minute and on close."""
@@ -611,6 +644,8 @@ class AudioCapture:
             non_blocking_warned = False
             prev_audio_status = AudioStatus.CONNECTED
             next_channel_log = 0.0
+            expected_duration = chunk_ms / 1000.0
+            pacer = RealtimePacer(expected_duration)
 
             while not self._stop_event.is_set():
                 t_start = time.monotonic()
@@ -636,10 +671,10 @@ class AudioCapture:
                     )
                     next_channel_log = t_end + 60.0
                 read_duration = t_end - t_start
-                expected_duration = chunk_ms / 1000.0
 
-                # Rate-limit safety net for non-blocking driver bugs
-                if read_duration < expected_duration * 0.5:
+                # Rate-limit safety net for non-blocking driver bugs (deadline-based to avoid drift)
+                sleep_time = pacer.sleep_duration(t_start, t_end)
+                if sleep_time > 0:
                     if not non_blocking_warned:
                         audio_log.warning(
                             "Audio device read returned instantly (took %.6fs for "
@@ -647,11 +682,9 @@ class AudioCapture:
                             read_duration, expected_duration
                         )
                         non_blocking_warned = True
-                    sleep_time = expected_duration - read_duration
-                    if sleep_time > 0:
-                        throttle_started = time.monotonic()
-                        time.sleep(sleep_time)
-                        throttled_seconds = time.monotonic() - throttle_started
+                    throttle_started = time.monotonic()
+                    self._stop_event.wait(timeout=sleep_time)
+                    throttled_seconds = time.monotonic() - throttle_started
 
                 # Convert to numpy array
                 samples = np.frombuffer(raw, dtype=np.int16)

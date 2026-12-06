@@ -35,7 +35,14 @@ def test_attendee_html_structure():
     assert 'id="lang-notice"' in html
     assert 'id="lang-notice-text"' in html
 
-    # 3. Multilingual JS initialization
+    # 3. Header font controls & dismissible tip banner
+    assert 'id="font-dec"' in html
+    assert 'id="font-inc"' in html
+    assert 'id="font-range"' not in html
+    assert 'id="tap-hint-close"' in html
+    assert 'skc_tap_hint_dismissed' in html
+
+    # 4. Multilingual JS initialization
     assert 'initLanguageSelection' in html
     assert 'switchLanguage' in html
     assert 'clearCurrentTranslationView' in html

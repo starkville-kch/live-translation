@@ -64,7 +64,8 @@
   }
   .church-logo {
     width: 22px;
-    height: auto;
+    height: 22px;
+    object-fit: contain;
     flex-shrink: 0;
   }
   .church-titles {
@@ -82,13 +83,63 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .header-right {
+  .header-controls {
     display: flex;
     align-items: center;
     gap: 8px;
     flex-shrink: 0;
     position: relative;
     z-index: 5;
+  }
+  .header-status {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+  }
+  .font-control-group {
+    display: inline-flex;
+    align-items: center;
+    height: 30px;
+    box-sizing: border-box;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(212, 184, 114, 0.4);
+    border-radius: 6px;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .font-ctl-btn {
+    background: transparent;
+    border: none;
+    color: var(--color-text-inverse);
+    height: 100%;
+    min-width: 31px;
+    padding: 0 7px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s ease;
+  }
+  .font-ctl-btn:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.22);
+  }
+  .font-ctl-btn:focus-visible {
+    outline: 2px solid var(--color-gold-400);
+    outline-offset: -2px;
+  }
+  .font-ctl-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .font-ctl-sep {
+    width: 1px;
+    height: 16px;
+    background: rgba(212, 184, 114, 0.35);
+    flex-shrink: 0;
   }
   .lang-wrap {
     flex: 0 1 auto;
@@ -222,60 +273,97 @@
   }
   .lang-notice.hidden { display: none !important; }
 
-  /* Control Bar */
-  #controls {
-    display: flex;
-    justify-content: flex-start;
-    align-items: center;
-    padding: 3px 12px;
-    background: var(--color-warm-50);
-    border-bottom: 1px solid var(--color-warm-100);
-    flex-shrink: 0;
-  }
-  .control-group {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    max-width: 42rem;
-    margin: 0 auto;
-  }
-  .control-label {
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--color-text-secondary);
-    white-space: nowrap;
-  }
-  #font-range {
-    flex: 1;
-    accent-color: var(--color-gold-500);
-    height: 22px;
-    border-radius: 2px;
-    cursor: pointer;
-  }
-
   #tap-hint {
-    padding: 3px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 3px 8px 3px 12px;
     background: var(--color-warm-50);
     border-bottom: 1px solid var(--color-warm-100);
     color: var(--color-text-secondary);
     font-size: 12px;
     line-height: 1.4;
-    text-align: center;
     flex-shrink: 0;
+  }
+  #tap-hint[hidden] { display: none; }
+  .tap-hint-text {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+  .tap-hint-close {
+    flex: 0 0 auto;
+    width: 24px;
+    height: 24px;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--color-text-muted);
+    font-family: inherit;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .tap-hint-close:hover {
+    background: var(--color-warm-100);
+    color: var(--color-text-primary);
+  }
+  .tap-hint-close:focus-visible {
+    outline: 2px solid var(--color-gold-500);
+    outline-offset: 1px;
+  }
+  #font-toast-anchor {
+    position: relative;
+    height: 0;
+    flex-shrink: 0;
+    z-index: 4;
+  }
+  #font-toast {
+    position: absolute;
+    top: 8px;
+    right: 14px;
+    background: rgba(15, 27, 45, 0.86);
+    color: var(--color-text-inverse);
+    border: 1px solid var(--color-gold-300);
+    border-radius: 99px;
+    padding: 2px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  #font-toast.show { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) {
+    #font-toast { transition: none; }
   }
   @media (max-width: 440px) {
     .church-header {
-      flex-direction: column;
-      align-items: stretch;
-      gap: 3px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 4px 8px;
     }
     .header-content {
+      grid-row: 1;
+      grid-column: 1;
       flex: none;
     }
-    .header-right {
+    .header-status {
+      grid-row: 1;
+      grid-column: 2;
+      justify-self: end;
+    }
+    .header-controls {
+      grid-row: 2;
+      grid-column: 1 / -1;
       display: flex;
-      justify-content: flex-start;
+      justify-content: space-between;
       width: 100%;
       gap: 6px;
     }
@@ -285,11 +373,10 @@
     .lang-select {
       width: 100%;
       max-width: none;
+      min-width: 72px;
     }
-    .header-right .ctl-btn {
-      flex: 0 0 auto;
-    }
-    .header-status {
+    .header-controls .ctl-btn,
+    .header-controls .font-control-group {
       flex: 0 0 auto;
     }
   }
@@ -479,15 +566,20 @@
       <span class="kr-title" style="font-family: 'Source Serif 4', Georgia, serif;">Starkville Korean Church (PCA)</span>
     </div>
   </div>
-  <div class="header-right">
+  <div class="header-controls">
     <div id="language-selector-wrap" class="lang-wrap">
       <select id="target-lang-select" class="lang-select" aria-label="Select translation language">
       </select>
     </div>
-    <button id="audio-btn" class="ctl-btn" title="Enable audio translation">🎧 Audio Off</button>
-    <div class="header-status">
-      <span id="status-pill" class="status-pill warn">● Connecting</span>
+    <div class="font-control-group" role="group" aria-label="Font size">
+      <button id="font-dec" type="button" class="font-ctl-btn" aria-label="Decrease font size" title="Decrease font size">A-</button>
+      <span class="font-ctl-sep" aria-hidden="true"></span>
+      <button id="font-inc" type="button" class="font-ctl-btn" aria-label="Increase font size" title="Increase font size">A+</button>
     </div>
+    <button id="audio-btn" class="ctl-btn" title="Enable audio translation">🎧 Audio Off</button>
+  </div>
+  <div class="header-status">
+    <span id="status-pill" class="status-pill warn">● Connecting</span>
   </div>
 </header>
 
@@ -495,15 +587,13 @@
   <span id="lang-notice-text"></span>
 </div>
 
-<div id="controls">
-  <div class="control-group">
-    <label class="control-label" for="font-range">Font <span id="font-size-label" style="font-variant-numeric:tabular-nums;">20px</span></label>
-    <input id="font-range" type="range" min="16" max="40" value="20">
-  </div>
+<div id="tap-hint">
+  <span class="tap-hint-text">Tap a caption for the original. Translation works best for speech. Song lyrics may be approximate.</span>
+  <button id="tap-hint-close" type="button" class="tap-hint-close" aria-label="Dismiss tip" title="Dismiss tip">×</button>
 </div>
 
-<div id="tap-hint">
-  Tap a caption for the original. Translation works best for speech. Song lyrics may be approximate.
+<div id="font-toast-anchor">
+  <div id="font-toast" role="status" aria-live="polite"></div>
 </div>
 
 <div id="history">
@@ -524,7 +614,11 @@ const historyEl = document.getElementById('history');
 const historyInner = document.getElementById('history-inner');
 const current = document.getElementById('current');
 const pill = document.getElementById('status-pill');
-const fontRange = document.getElementById('font-range');
+const fontDecBtn = document.getElementById('font-dec');
+const fontIncBtn = document.getElementById('font-inc');
+const fontToast = document.getElementById('font-toast');
+const tapHint = document.getElementById('tap-hint');
+const tapHintClose = document.getElementById('tap-hint-close');
 const audioBtn = document.getElementById('audio-btn');
 const modal = document.getElementById('earphone-modal');
 const langWrap = document.getElementById('language-selector-wrap');
@@ -701,14 +795,68 @@ function switchLanguage(newLang, updateUrl = true) {
   sendTelemetryTargetUpdate(newLang);
 }
 
-// ── Font size ──────────────────────────────────────────────────────────────
-const fontSizeLabel = document.getElementById('font-size-label');
-function applyFontSize(v) {
-  document.documentElement.style.setProperty('--fs', v + 'px');
-  fontSizeLabel.textContent = v + 'px';
+// ── Dismissible tip banner (remembered via cookie) ─────────────────────────
+const TAP_HINT_COOKIE = 'skc_tap_hint_dismissed';
+
+/** Check whether the attendee previously dismissed the caption tip cookie. @returns {boolean} */
+function isTapHintDismissed() {
+  try {
+    return (document.cookie || '').split(';').some(part => part.trim() === `${TAP_HINT_COOKIE}=1`);
+  } catch (_) {
+    return false;
+  }
 }
-applyFontSize(fontRange.value);
-fontRange.addEventListener('input', () => applyFontSize(fontRange.value));
+
+/** Hide the tip banner and remember dismissal in a cookie until cookies are cleared. @returns {void} */
+function dismissTapHint() {
+  if (!tapHint) return;
+  rememberReadingPosition();
+  tapHint.hidden = true;
+  try {
+    document.cookie = `${TAP_HINT_COOKIE}=1; Max-Age=31536000; Path=/; SameSite=Lax`;
+  } catch (_) {}
+  restoreReadingPosition();
+}
+
+if (tapHint && isTapHintDismissed()) {
+  tapHint.hidden = true;
+}
+if (tapHintClose) {
+  tapHintClose.addEventListener('click', dismissTapHint);
+}
+
+// ── Font size ──────────────────────────────────────────────────────────────
+const FONT_SIZE_MIN = 16;
+const FONT_SIZE_MAX = 40;
+const FONT_SIZE_STEP = 2;
+let currentFontSize = 20;
+let fontToastTimer = null;
+
+/** Apply caption font size while keeping the current reading anchor steady. @param {number} size @param {boolean} [announce=false] @returns {void} */
+function applyFontSize(size, announce = false) {
+  const clamped = Math.max(FONT_SIZE_MIN, Math.min(FONT_SIZE_MAX, Number(size) || 20));
+  rememberReadingPosition();
+  currentFontSize = clamped;
+  document.documentElement.style.setProperty('--fs', clamped + 'px');
+  if (fontDecBtn) fontDecBtn.disabled = clamped <= FONT_SIZE_MIN;
+  if (fontIncBtn) fontIncBtn.disabled = clamped >= FONT_SIZE_MAX;
+  restoreReadingPosition();
+  if (announce && fontToast) {
+    fontToast.textContent = clamped + 'px';
+    fontToast.classList.add('show');
+    clearTimeout(fontToastTimer);
+    fontToastTimer = setTimeout(() => {
+      fontToast.classList.remove('show');
+    }, 1100);
+  }
+}
+applyFontSize(currentFontSize, false);
+if (fontDecBtn) {
+  fontDecBtn.addEventListener('click', () => applyFontSize(currentFontSize - FONT_SIZE_STEP, true));
+}
+if (fontIncBtn) {
+  fontIncBtn.addEventListener('click', () => applyFontSize(currentFontSize + FONT_SIZE_STEP, true));
+}
 
 // ── Wake Lock ──────────────────────────────────────────────────────────────
 async function requestWakeLock() {

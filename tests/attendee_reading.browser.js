@@ -36,10 +36,24 @@ async (page) => {
     };
   });
   const results = [];
-  for (const width of [390, 1280]) {
+  for (const width of [360, 390, 1280]) {
+    await page.context().clearCookies();
     await page.setViewportSize({width, height: 844});
     await page.goto('http://127.0.0.1:8097/live?lang=en');
     await page.waitForFunction(() => window.__streams.some(stream => stream.onmessage));
+    if (await page.locator('#controls').count() !== 0) throw new Error('Removed slider row still present');
+    if (!await page.locator('#tap-hint').isVisible()) throw new Error('Tip banner should be visible before dismissal');
+    if (width <= 440) {
+      const layout = await page.evaluate(() => {
+        const brand = document.querySelector('.header-content').getBoundingClientRect();
+        const status = document.querySelector('.header-status').getBoundingClientRect();
+        const controls = document.querySelector('.header-controls').getBoundingClientRect();
+        return {brandTop: brand.top, statusTop: status.top, controlsTop: controls.top, brandBottom: brand.bottom};
+      });
+      if (Math.abs(layout.brandTop - layout.statusTop) > 12 || layout.controlsTop < layout.brandBottom - 2) {
+        throw new Error(`Expected mobile status on row 1 and controls on row 2: ${JSON.stringify(layout)}`);
+      }
+    }
     await page.evaluate(() => {
       for (const [source, target] of [
         ['네. 그 시간이 지나고', 'But yes. After that time'],
@@ -78,10 +92,20 @@ async (page) => {
     await page.waitForFunction(() => window.__anchor.isConnected && Math.abs(window.__anchor.getBoundingClientRect().top - window.__anchorTop) < 1);
     await page.evaluate(() => {
       window.__anchor.click();
-      const slider = document.getElementById('font-range');
-      slider.value = '28';
-      slider.dispatchEvent(new Event('input', {bubbles: true}));
     });
+    for (let i = 0; i < 4; i++) {
+      await page.locator('#font-inc').click();
+    }
+    const fontSizeAfterInc = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--fs').trim());
+    if (fontSizeAfterInc !== '28px') throw new Error(`Expected 28px after 4 clicks on A+, got ${fontSizeAfterInc}`);
+    await page.waitForFunction(() => Math.abs(window.__anchor.getBoundingClientRect().top - window.__anchorTop) < 1);
+    await page.locator('#font-dec').click();
+    const fontSizeAfterDec = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--fs').trim());
+    if (fontSizeAfterDec !== '26px') throw new Error(`Expected 26px after A-, got ${fontSizeAfterDec}`);
+    await page.locator('#tap-hint-close').click();
+    await page.locator('#tap-hint').waitFor({state: 'hidden'});
+    const cookieVal = await page.evaluate(() => document.cookie);
+    if (!cookieVal.includes('skc_tap_hint_dismissed=1')) throw new Error(`Expected dismissal cookie, got: ${cookieVal}`);
     await page.waitForFunction(() => Math.abs(window.__anchor.getBoundingClientRect().top - window.__anchorTop) < 1);
     if (!await page.locator('#latest-btn').isVisible()) throw new Error('Reading mode was lost');
     await page.locator('#latest-btn').focus();
@@ -108,7 +132,14 @@ async (page) => {
     if (await page.locator('.history-inner .line').count() !== 3) throw new Error('Pause joined unrelated text');
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     if (overflow) throw new Error(`Horizontal overflow at ${width}`);
-    results.push({width, sentenceGrouping: true, heldThroughHistoryTrimmingAndResize: true, keyboardLatest: true, languageReset: true});
+    await page.reload();
+    await page.waitForFunction(() => window.__streams.some(stream => stream.onmessage));
+    if (await page.locator('#tap-hint').isVisible()) throw new Error('Tip banner reappeared after reload despite dismissal cookie');
+    await page.context().clearCookies();
+    await page.reload();
+    await page.waitForFunction(() => window.__streams.some(stream => stream.onmessage));
+    if (!await page.locator('#tap-hint').isVisible()) throw new Error('Tip banner did not reappear after cookies were cleared');
+    results.push({width, sentenceGrouping: true, heldThroughHistoryTrimmingAndResize: true, headerFontControls: true, dismissibleTipCookie: true, keyboardLatest: true, languageReset: true});
   }
   if (errors.length) throw new Error(errors.join('\n'));
   return {results, pageErrors: errors};

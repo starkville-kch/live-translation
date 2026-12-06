@@ -87,3 +87,29 @@ def test_configured_tunnel_shows_public_tabs(monkeypatch):
     # Both paths are available when a tunnel is configured.
     assert 'id="telemetry-public-box" class="telemetry-network-box">' in html
     assert 'id="telemetry-network-grid" style="grid-template-columns: 1fr 1fr;"' in html
+
+
+def test_attendee_live_works_in_local_only_and_public_modes(monkeypatch):
+    """Attendee header font controls and dismissal cookie work identically in local-only HTTP and public HTTPS modes."""
+    client = TestClient(app)
+
+    # Local-only mode (no tunnel token)
+    monkeypatch.delenv("CLOUDFLARE_TUNNEL_TOKEN", raising=False)
+    local_live = client.get("/live")
+    assert local_live.status_code == 200
+    local_html = local_live.text
+    assert 'id="font-dec"' in local_html
+    assert 'id="font-inc"' in local_html
+    assert 'id="tap-hint-close"' in local_html
+    assert 'SameSite=Lax' in local_html
+    assert '; Secure' not in local_html
+
+    # Global + local mode (configured tunnel)
+    monkeypatch.setattr(
+        "app.server.network_cfg",
+        lambda: {"enable_tunnel": True, "port": 8080, "public_url": "https://live.testchurch.org"},
+    )
+    monkeypatch.setenv("CLOUDFLARE_TUNNEL_TOKEN", "mock-token-for-cloudflare-tunnel-test-12345")
+    public_live = client.get("/live")
+    assert public_live.status_code == 200
+    assert public_live.text == local_html
