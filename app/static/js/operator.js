@@ -302,6 +302,8 @@ function setOperatorUiLanguage(lang, syncToServer = false) {
   const btnEn = document.getElementById('btn-ui-en');
   const btnKo = document.getElementById('btn-ui-ko');
   if (btnEn && btnKo) {
+    btnEn.setAttribute('aria-pressed', String(_currentUiLang === 'en'));
+    btnKo.setAttribute('aria-pressed', String(_currentUiLang === 'ko'));
     if (_currentUiLang === 'en') {
       btnEn.classList.add('active');
       btnKo.classList.remove('active');
@@ -1879,12 +1881,13 @@ function renderSelectedTargets() {
       primaryBadge.className = 'primary-target-badge';
       primaryBadge.innerHTML = `<span data-lang="ko">★ 주 언어</span><span data-lang="en">★ Primary</span>`;
       item.appendChild(primaryBadge);
-    } else if (isChecked) {
+    } else {
       const btnMakePrimary = document.createElement('button');
       btnMakePrimary.type = 'button';
+      btnMakePrimary.disabled = !isChecked;
       btnMakePrimary.className = 'btn-make-primary';
       btnMakePrimary.title = isEn ? 'Set as primary target language' : '기본 통역 언어로 설정';
-      btnMakePrimary.innerHTML = `<span data-lang="ko">주 언어로 설정</span><span data-lang="en">Make Primary</span>`;
+      btnMakePrimary.innerHTML = `<span data-lang="ko">☆ 주 언어로 설정</span><span data-lang="en">☆ Make Primary</span>`;
       btnMakePrimary.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -1909,7 +1912,7 @@ function updateLanguageCountAndHint() {
   const isEn = getOperatorUiLanguage() === 'en';
 
   if (countBadge) {
-    countBadge.textContent = `${count} ${count === 1 ? 'target' : 'targets'}`;
+    countBadge.textContent = isEn ? `${count} ${count === 1 ? 'target' : 'targets'}` : `${count}개 선택`;
   }
 
   if (hintEl) {
@@ -1983,7 +1986,7 @@ function updateLanguageTargets(st) {
     updateMonitorTargetUI(activeTargets, primaryTarget);
 
     if (countBadge) {
-      countBadge.textContent = `${activeTargets.length} active`;
+      countBadge.textContent = isEn ? `${activeTargets.length} active` : `${activeTargets.length}개 활성`;
     }
 
     if (activeList) {
@@ -1997,9 +2000,7 @@ function updateLanguageTargets(st) {
           ? `${Math.round(sess.latency_ms)} ms`
           : ((tgt === translation?.primary_target && st.telemetry?.gemini_latency_ms) ? `${Math.round(st.telemetry.gemini_latency_ms)} ms` : '—');
 
-        const listeners = listenersByTarget[tgt] !== undefined
-          ? listenersByTarget[tgt]
-          : (tgt === translation?.primary_target ? (st.attendees || 0) : 0);
+        const listeners = listenersByTarget[tgt] ?? 0;
 
         let statusClass = 'live';
         let statusLabel = isEn ? 'Live' : '송출 중';

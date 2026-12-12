@@ -1363,7 +1363,6 @@ async function initLanguageSelection() {
 }
 
 loadChurchInfo();
-initLanguageSelection();
 
 // ── Telemetry ping/pong ───────────────────────────────────────────────────
 let _telemetryWs = null;
@@ -1378,28 +1377,18 @@ const playbackDiagnostics = new window.PlaybackDiagnostics(() => ({
     return true;
   } catch (_) { return false; }
 });
-let _telemetryClientId = '';
-try {
-  _telemetryClientId = sessionStorage.getItem('skc_cid') || '';
-  if (!_telemetryClientId) {
-    _telemetryClientId = 'c_' + Math.random().toString(36).substring(2, 10);
-    sessionStorage.setItem('skc_cid', _telemetryClientId);
-  }
-} catch (_) {
-  _telemetryClientId = 'c_' + Math.random().toString(36).substring(2, 10);
-}
 
 function sendTelemetryTargetUpdate(lang) {
   if (_telemetryWs && _telemetryWs.readyState === WebSocket.OPEN) {
     _telemetryWs.send(JSON.stringify({
       type: 'target_changed',
-      client_id: _telemetryClientId,
       target_lang: lang,
     }));
   }
 }
 
-(function setupTelemetry() {
+/** Start attendee reporting once the page has selected its initial language. @returns {void} */
+function setupTelemetry() {
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   let timer = null;
   function initTelemetry() {
@@ -1412,7 +1401,6 @@ function sendTelemetryTargetUpdate(lang) {
           if (ws && ws.readyState === WebSocket.OPEN) {
             ws.send(JSON.stringify({
               type: 'latency_ping',
-              client_id: _telemetryClientId,
               client_sent_ms: performance.now(),
               hostname: window.location.hostname
             }));
@@ -1430,7 +1418,6 @@ function sendTelemetryTargetUpdate(lang) {
             if (ws && ws.readyState === WebSocket.OPEN) {
               ws.send(JSON.stringify({
                 type: 'latency_report',
-                client_id: _telemetryClientId,
                 hostname: window.location.hostname,
                 rtt_ms: rtt,
                 target_lang: currentTargetLang || 'en'
@@ -1448,7 +1435,8 @@ function sendTelemetryTargetUpdate(lang) {
     } catch(err) {}
   }
   initTelemetry();
-})();
+}
+initLanguageSelection().then(setupTelemetry);
 
 // ── Clean page teardown on tab close / navigation ────────────────────────
 ['pagehide', 'beforeunload'].forEach(evt => {

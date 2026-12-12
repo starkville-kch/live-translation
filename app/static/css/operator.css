@@ -336,6 +336,9 @@ html[lang="en"] .tooltiptext[data-lang="en"] {
   border-color: rgba(255, 255, 255, 0.45);
 }
 .header-lang-switch {
+  position: relative;
+  isolation: isolate;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   background: rgba(255, 255, 255, 0.12);
@@ -346,6 +349,8 @@ html[lang="en"] .tooltiptext[data-lang="en"] {
   flex-shrink: 0;
 }
 .header-lang-btn {
+  box-sizing: border-box;
+  width: 32px;
   border: none;
   background: transparent;
   color: rgba(255, 255, 255, 0.75);
@@ -361,8 +366,22 @@ html[lang="en"] .tooltiptext[data-lang="en"] {
   color: #ffffff;
 }
 .header-lang-btn.active {
-  background: var(--color-gold-500);
   color: #ffffff;
+}
+.header-lang-switch::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 2px auto 2px 2px;
+  width: 32px;
+  border-radius: inherit;
+  background: var(--color-gold-500);
+}
+.header-lang-switch:has(#btn-ui-ko.active)::before {
+  transform: translateX(34px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .header-lang-switch::before { transition: transform 0.15s ease; }
 }
 
 /* ============================================================
@@ -1382,6 +1401,8 @@ header {
   gap: 6px;
 }
 .lang-target-item {
+  box-sizing: border-box;
+  height: 44px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1433,10 +1454,14 @@ header {
   cursor: pointer;
   transition: all 0.15s ease;
   white-space: nowrap;
-  display: none;
 }
-.lang-target-item:hover .btn-make-primary {
-  display: inline-block;
+.lang-target-item .btn-make-primary, .lang-target-item .primary-target-badge {
+  box-sizing: border-box;
+  flex: 0 0 104px;
+  text-align: center;
+}
+.btn-make-primary:disabled {
+  visibility: hidden;
 }
 .btn-make-primary:hover {
   color: var(--color-gold-600);
@@ -1735,7 +1760,6 @@ html[lang="ko"] .preview-en::before {
   cursor: pointer;
 }
 .qr-access-actions button:hover, .attendee-view-link:hover { background: var(--color-navy-50); }
-#qr-toggle { background: var(--color-navy-900); color: white; }
 #qr-toggle[aria-expanded="true"] .qr-chevron { display: inline-block; transform: rotate(180deg); }
 .stat-card-val { font-variant-numeric: tabular-nums; }
 @media (max-width: 980px) {

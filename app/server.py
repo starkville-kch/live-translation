@@ -142,7 +142,7 @@ def signal_shutdown() -> None:
 manager = TranslationManager()
 _SERVER_BUILD_ID = int(time.time())
 audio = manager.audio
-broadcaster = manager.primary_broadcaster
+attendee_telemetry = CaptionBroadcaster()
 session = manager.sessions.get("en") or manager._create_session_for_target("en")
 
 _state_lock = asyncio.Lock()
@@ -819,7 +819,8 @@ async def audio_stream(ws: WebSocket, lang: Optional[str] = None):
 @app.websocket("/ws/telemetry")
 async def telemetry_stream(ws: WebSocket):
     await ws.accept()
-    client_id: Optional[str] = None
+    # Each attendee page owns one telemetry socket, including duplicated tabs.
+    client_id = str(id(ws))
     stop_task = asyncio.create_task(shutdown_event.wait())
     recv_task: Optional[asyncio.Task] = None
     last_playback_report = float('-inf')
@@ -834,9 +835,6 @@ async def telemetry_stream(ws: WebSocket):
             recv_task = None
             msg_type = data.get("type")
             if msg_type == "latency_ping":
-                cid = str(data.get("client_id", ""))
-                if cid:
-                    client_id = cid
                 await ws.send_json({
                     "type": "latency_pong",
                     "client_sent_ms": data.get("client_sent_ms"),
@@ -844,29 +842,17 @@ async def telemetry_stream(ws: WebSocket):
             elif msg_type == "latency_report":
                 hostname = str(data.get("hostname", ""))
                 rtt_ms = float(data.get("rtt_ms", 0))
-                cid = str(data.get("client_id", ""))
-                if cid:
-                    client_id = cid
                 target_lang = str(data.get("target_lang", ""))
                 if rtt_ms >= 0:
                     route_scope = ws.scope.get("route_scope", "local")
                     route_override = "public" if route_scope == "public" else ""
-                    manager.primary_broadcaster.record_rtt(
+                    attendee_telemetry.record_rtt(
                         hostname, rtt_ms, client_id=client_id, target_lang=target_lang, route_override=route_override
                     )
-                    if target_lang:
-                        b = manager.get_broadcaster(target_lang)
-                        if b and b != manager.primary_broadcaster:
-                            b.record_rtt(
-                                hostname, rtt_ms, client_id=client_id, target_lang=target_lang, route_override=route_override
-                            )
             elif msg_type == "target_changed":
-                cid = str(data.get("client_id", ""))
-                if cid:
-                    client_id = cid
                 target_lang = str(data.get("target_lang", ""))
-                if client_id and target_lang:
-                    manager.primary_broadcaster.update_target(client_id, target_lang)
+                if target_lang:
+                    attendee_telemetry.update_target(client_id, target_lang)
             elif msg_type == "audio_playback":
                 report = parse_playback_report(data)
                 now = time.monotonic()
@@ -882,6 +868,7 @@ async def telemetry_stream(ws: WebSocket):
     except Exception:
         pass
     finally:
+        attendee_telemetry.remove_telemetry_client(client_id)
         if recv_task is not None and not recv_task.done():
             recv_task.cancel()
         if not stop_task.done():
@@ -1339,16 +1326,13 @@ async def get_status(request: Request = None):
         _tunnel_failed_logged = True
         operator_events.add("warning", "Public HTTPS unavailable. Local translation remains ready.")
 
-    telemetry = manager.primary_broadcaster.get_telemetry_stats()
+    telemetry = attendee_telemetry.get_telemetry_stats(include_caption_streams=False)
     gemini_lat = round(primary_sess_state.last_latency_ms, 1) if primary_sess_state else 0.0
     local_rtt = telemetry.get("local_rtt_ms")
     public_rtt = telemetry.get("public_rtt_ms")
 
     est_local_delay_s = round((gemini_lat + (local_rtt or 5) + 200) / 1000.0, 2) if gemini_lat > 0 else None
     est_public_delay_s = round((gemini_lat + (public_rtt or 150) + 200) / 1000.0, 2) if gemini_lat > 0 else None
-
-    total_clients = sum(b.client_count for b in manager.broadcasters.values()) if manager.broadcasters else broadcaster.client_count
-    total_audio = sum(b.audio_client_count for b in manager.broadcasters.values()) if manager.broadcasters else broadcaster.audio_client_count
 
     t_cfg = translation_cfg()
     active_tgts = list(manager.active_targets) if manager.is_running else (_last_session_targets or t_cfg["default_active_targets"])
@@ -1396,6 +1380,7 @@ async def get_status(request: Request = None):
             "gemini_latency_ms": gemini_lat,
             "local_rtt_ms": local_rtt,
             "local_samples": telemetry.get("local_samples", 0),
+            "listeners_by_target": telemetry["listeners_by_target"],
             "local_listeners": telemetry.get("local_listeners", 0),
             "public_rtt_ms": public_rtt,
             "public_samples": telemetry.get("public_samples", 0),
@@ -1420,11 +1405,7 @@ async def get_status(request: Request = None):
         "translation": translation_info,
         "church": church_cfg(),
 
-        "attendees": max(
-            telemetry.get("total_listeners") or 0,
-            total_clients,
-            total_audio,
-        ),
+        "attendees": sum(telemetry["listeners_by_target"].values()),
         "captions": manager.primary_broadcaster.caption_count,
         "last_caption_ago_s": manager.primary_broadcaster.last_caption_ago_s,
         "live_url_primary": active_share_url,

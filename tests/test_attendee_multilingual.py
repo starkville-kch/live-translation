@@ -81,6 +81,12 @@ def test_attendee_sse_stream_receives_target_events():
 
 def test_telemetry_with_target_lang():
     client = TestClient(app)
+    preview = manager.primary_broadcaster
+    queue = preview.add_client()
+    try:
+        assert client.get("/api/status").json()["attendees"] == 0
+    finally:
+        preview.remove_client(queue)
 
     with client.websocket_connect("/ws/telemetry") as ws:
         # Ping/Pong
@@ -97,14 +103,24 @@ def test_telemetry_with_target_lang():
             "target_lang": "uk",
         })
 
-        ws.close()
+        # A pong acknowledges all preceding messages on the socket.
+        ws.send_json({"type": "latency_ping"})
+        assert ws.receive_json()["type"] == "latency_pong"
+        before = client.get("/api/status").json()
+        counts = before["telemetry"]["listeners_by_target"]
+        assert counts == {"uk": 1}
+        assert before["attendees"] == before["telemetry"]["local_listeners"] == 1
 
-    # Verify primary broadcaster recorded the telemetry
-    stats = manager.primary_broadcaster.get_telemetry_stats()
-    assert stats["local_listeners"] >= 1
-    assert "listeners_by_target" in stats
-    assert stats["listeners_by_target"].get("uk", 0) >= 1
+        ws.send_json({"type": "target_changed", "client_id": "test_client_uk", "target_lang": "en"})
+        ws.send_json({"type": "latency_ping"})
+        assert ws.receive_json()["type"] == "latency_pong"
+        after = client.get("/api/status").json()
+        moved = after["telemetry"]["listeners_by_target"]
+        assert moved.get("uk", 0) == counts["uk"] - 1
+        assert moved["en"] == counts.get("en", 0) + 1
+        assert after["attendees"] == before["attendees"]
 
+    assert client.get("/api/status").json()["attendees"] == 0
 
 def test_audio_stream_rejected_when_service_stopped():
     """Connecting /audio-stream when translation is stopped returns 1008 policy close."""

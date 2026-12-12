@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [3.4.8] - 2026-12-06
 
+### Fixed in the refreshed Windows download (2026-12-12)
+
+- Counted each connected attendee page once across the total, network, and language breakdowns. Switching languages moves the page to its new language, closing it removes it from the count, and the operator preview is excluded.
+- Kept language rows and the QR card in place when choosing a primary language. Enabled languages now have a visible primary-language action, and the console explains how the attendee default relates to the operator's monitor language. The QR toggle uses a secondary style and the header indicates the selected interface language.
+
 ### Changed
 - Grouped microphone selection, capture status, and the input level meter at the top left of the operator console. The attendee QR code opens by default in the two-column layout. Operators can print the poster below the translation languages or open the attendee page from the caption preview.
 - Made the caption preview vertically resizable with 36px more default height across desktop and stacked layouts, and moved the event log below the folder buttons. The folded network and event panels show measured round-trip times and the latest event, respectively.

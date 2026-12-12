@@ -127,7 +127,7 @@ class CaptionBroadcaster:
         self._audio_muted = False
         self._rtt_samples_local: list[tuple[float, float]] = []   # (timestamp, rtt_ms)
         self._rtt_samples_public: list[tuple[float, float]] = []  # (timestamp, rtt_ms)
-        self._active_clients: dict[str, tuple[str, float]] = {}   # client_id -> (route, timestamp)
+        self._active_clients: dict[str, tuple[str, float, str]] = {}  # route, timestamp, language
         self._last_surplus_warn_at: float = 0.0
 
     @property
@@ -195,7 +195,7 @@ class CaptionBroadcaster:
         if clean_cid:
             self._active_clients.pop(clean_cid, None)
 
-    def get_telemetry_stats(self) -> dict:
+    def get_telemetry_stats(self, *, include_caption_streams: bool = True) -> dict:
         now = time.monotonic()
         self._active_clients = {cid: val for cid, val in self._active_clients.items() if now - val[1] <= CLIENT_INACTIVE_TTL_S}
 
@@ -215,8 +215,8 @@ class CaptionBroadcaster:
         public_rtt = round(statistics.median(public_valid)) if public_valid else None
 
         total_classified = local_clients + public_clients
-        total_sse = self.client_count
-        if total_classified > total_sse and (now - self._last_surplus_warn_at >= 30.0):
+        total_sse = self.client_count if include_caption_streams else 0
+        if include_caption_streams and total_classified > total_sse and (now - self._last_surplus_warn_at >= 30.0):
             self._last_surplus_warn_at = now
             server_log.warning(
                 "Telemetry surplus detected: classified=%d > sse=%d (possible stale telemetry record)",

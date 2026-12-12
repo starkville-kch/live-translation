@@ -461,8 +461,9 @@ async def my_endpoint():
 4. **상호작용 타이밍 마진 (Interacting Timeouts Margin)**:
    - 모바일 브라우저(iOS/Android Safari/Chrome)는 백그라운드 탭 전환 또는 화면 잠금 시 `setInterval`을 약 60초 간격으로 스로틀링합니다.
    - 백엔드의 비활성 청취자 정리 TTL(`CLIENT_INACTIVE_TTL_S`)은 **120초**로 두어 60초 타이머 간격에 여유를 줍니다. 청취자 수가 주기적으로 0으로 출렁이는 현상을 줄이기 위한 값입니다.
-5. **이벤트 정합성 및 Unknown 버킷 (Eventual Consistency & Unknown Bucket)**:
-   - SSE 브로드캐스트 연결 큐(`total_listeners`)와 텔레메트리 WebSocket 수신 간의 네트워크 시차를 흡수하기 위해 `local_listeners + public_listeners + unknown_listeners == total_listeners` 항등식을 유지합니다.
+5. **참석자 집계 단위**:
+   - 참석자 화면이 첫 지연 측정값을 보내면 해당 텔레메트리 연결을 1명으로 집계합니다. 같은 기기에서 참석자 탭을 두 개 열면 2명입니다. 관리자 미리보기와 오디오 재생 연결은 집계에서 제외합니다.
+   - 총 접속자는 언어별 인원의 합이며 현장 Wi-Fi와 공용 HTTPS 인원의 합과도 같습니다. 참석자가 언어를 바꾸면 같은 연결의 언어만 갱신하고, 연결이 닫히면 집계에서 제거합니다.
 
 ### 듣기 지연 진단 (2026-11-29)
 
