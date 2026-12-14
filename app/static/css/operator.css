@@ -222,9 +222,9 @@ button.secondary:hover {
 
 /* Caption preview */
 #preview-wrap {
-  height: clamp(112px, calc(100dvh - 506px), 290px);
-  min-height: 112px;
-  max-height: max(290px, 75dvh);
+  height: clamp(150px, calc(100dvh - 463px), 333px);
+  min-height: 150px;
+  max-height: max(333px, 75dvh);
   resize: vertical;
   scrollbar-gutter: stable;
   overflow-y: auto;

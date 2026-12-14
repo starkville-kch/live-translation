@@ -108,6 +108,12 @@ def test_operator_html_structure_and_accessibility():
     assert 'openDualQrModal' in js
     assert '#qr-access-tabs input[type="radio"]:checked + .seg-label' in css
 
+    # 11. Event log lives in the right sidebar (.col-side) below Attendee Access
+    side_pos = html.index('<div class="col-side">')
+    qr_pos = html.index('id="qr-toggle"')
+    events_pos = html.index('id="card-events"')
+    assert side_pos < qr_pos < events_pos
+
 
 
 def test_api_devices_and_rescan():
