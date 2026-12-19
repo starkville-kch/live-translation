@@ -82,7 +82,8 @@ async def lifespan(app: FastAPI):
 | `POST /api/stop` | HTTP | JSON | 파이프라인 정지 + 로그 저장 (인증 필요) |
 | `POST /api/pause` | HTTP | JSON | 번역 세션 일시정지 + 번역 오디오 큐 비우기, 입력 녹음 유지 (인증 필요) |
 | `POST /api/resume` | HTTP | JSON | 저장한 Gemini 문맥으로 일시정지 해제, 불가하면 새 문맥 한 번 시도 (인증 필요) |
-| `POST /api/models/test` | HTTP | JSON | 설정된 모델의 수동 연결 테스트, 모델 선택값 저장 없음 |
+| `POST /api/config/model` | HTTP | JSON | `model`을 저장합니다. 지원하지 않는 ID는 400, 통역·일시정지·자동 재시작 대기 중에는 409를 반환합니다. |
+| `POST /api/models/test` | HTTP | JSON | 저장된 모델과 음성으로 연결을 확인합니다. 요청한 모델과 저장된 값이 다르면 409를 반환합니다. |
 | `POST /api/config/auto-stop` | HTTP | JSON | 자동 종료 타임아웃(분) 설정 |
 | `GET /api/events?since=N` | HTTP | JSON | 운영자 이벤트 증분 폴링 |
 
@@ -147,7 +148,7 @@ class OperatorEventLog:
 
 ### 고정 연결 설정
 
-`config.yaml`의 `gemini.model`을 모든 최초 연결·재연결·수동 재개에 그대로 사용합니다. 시작 시 모델 목록 조회나 테스트 연결을 수행하지 않으며 자동 대체 모델도 없습니다. 실제 `_build_config()`의 핵심은 다음과 같습니다.
+운영자 화면의 **통역 모델** 선택값은 `config.yaml`의 `gemini.model`에 저장합니다. [모델 선택 규칙](/docs/STACK.md#4-통역-전-모델-선택과-세션-유지)에 따라 이 값을 모든 최초 연결·재연결·수동 재개에 그대로 사용합니다. 시작 시 모델 목록 조회나 테스트 연결을 수행하지 않으며 자동 대체 모델도 없습니다. 실제 `_build_config()`의 핵심은 다음과 같습니다.
 
 ```python
 types.LiveConnectConfig(
@@ -482,7 +483,7 @@ async def my_endpoint():
 
 ### 운영자 콘솔 이중 언어 현지화 원칙 (Bilingual Parity)
 - 모든 UI 요소는 `data-lang="ko"`와 `data-lang="en"` 요소를 동시에 유지해야 하며, 런타임 텍스트 동적 치환 시에도 순수 단일 언어 문자열로 innerHTML/textContent를 덮어쓰지 않고 이중 언어 태그를 보존하거나 `getOperatorUiLanguage()`를 검사하여 일치시킵니다.
-- `<option>` 태그의 언어 표시는 해당 선택기를 갱신하는 JavaScript에서 `option.textContent`로 처리합니다. 고정 모델명에는 드롭다운을 사용하지 않습니다.
+- `<option>` 태그의 언어 표시는 해당 선택기를 갱신하는 JavaScript에서 `option.textContent`로 처리합니다. 통역 모델 드롭다운은 두 언어에서 같은 제품명을 사용합니다.
 
 ---
 

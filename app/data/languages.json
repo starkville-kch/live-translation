@@ -1,6 +1,6 @@
 {
   "catalog_version": "2026-09",
-  "model_family": "gemini-3.5-live-translate-preview",
+  "model_family": "gemini-4-live-translate",
   "languages": [
     { "code": "af", "name": "Afrikaans", "native_name": "Afrikaans", "aliases": ["afr"] },
     { "code": "ar", "name": "Arabic", "native_name": "العربية", "aliases": ["ara"] },

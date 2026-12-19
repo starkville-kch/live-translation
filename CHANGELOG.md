@@ -5,6 +5,15 @@ All notable changes to the Starkville Korean Church Live Translation System will
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.5.0] - 2026-12-19
+
+### Added
+- Added a Translation Model menu to the operator console. Operators can select Gemini 4 Live Translate or Gemini 3.5 Live Translate before starting, test the selected connection, and keep the choice across restarts.
+
+### Changed
+- Made Gemini 4 Live Translate the default for new installations. Existing installations retain the model in `config.yaml`. Stop the service before switching models. Pause and Resume keep the same model for all target languages.
+- Updated the built-in help and both setup guides. Marked Korean and English text separately on the printable local QR poster.
+
 ## [3.4.8] - 2026-12-06
 
 ### Fixed in the refreshed Windows download (2026-12-12)

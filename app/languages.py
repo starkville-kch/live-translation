@@ -56,7 +56,7 @@ class LanguageCatalog:
         by_code = {lang.code: lang for lang in langs}
         return cls(
             catalog_version=data.get("catalog_version", "unknown"),
-            model_family=data.get("model_family", "gemini-3.5-live-translate-preview"),
+            model_family=data.get("model_family", "gemini-4-live-translate"),
             languages=langs,
             _by_code=by_code,
         )

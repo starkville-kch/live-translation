@@ -1691,6 +1691,12 @@ html[lang="ko"] .preview-en::before {
 }
 
 #stat-model-name {
+  max-width: 100%;
+  padding: 4px;
+  border: 1px solid var(--color-border, #cbd5e1);
+  border-radius: 6px;
+  color: inherit;
+  background: white;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

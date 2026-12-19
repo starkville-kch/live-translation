@@ -32,7 +32,7 @@ config.yaml schema (abbreviated)
       port: 80
 
     gemini:
-      model: "gemini-3.5-live-translate-preview"
+      model: "gemini-4-live-translate"
       voice: "orus"
 
     logging:
@@ -100,7 +100,7 @@ DEFAULT_CONFIG = {
         "sample_rate": 16000,
     },
     "gemini": {
-        "model": "gemini-3.5-live-translate-preview",
+        "model": "gemini-4-live-translate",
         "voice": "orus",
     },
     "logging": {
@@ -360,7 +360,25 @@ def logging_cfg() -> dict:
 
 def gemini_cfg() -> dict:
     g = _cfg.get("gemini", {})
-    return {"model": g.get("model", "gemini-3.5-live-translate-preview"), "voice": g.get("voice", "orus")}
+    return {"model": g.get("model", DEFAULT_CONFIG["gemini"]["model"]), "voice": g.get("voice", "orus")}
+
+
+LIVE_TRANSLATE_MODELS = {
+    "gemini-4-live-translate": "Gemini 4 Live Translate",
+    "gemini-3.5-live-translate-preview": "Gemini 3.5 Live Translate",
+}
+
+
+def save_gemini_model(model: str, config_path: Path | None = None) -> None:
+    """Commit the choice to disk before exposing it to new sessions."""
+    if not isinstance(model, str) or model not in LIVE_TRANSLATE_MODELS:
+        raise ValueError("Unsupported Live Translate model")
+    path = _ensure_config_file(config_path)
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    data.setdefault("gemini", {})["model"] = model
+    _atomic_yaml_write(path, data)
+    if path.resolve() == _CONFIG_PATH.resolve():
+        _cfg.setdefault("gemini", {})["model"] = model
 
 
 def gemini_model() -> str:

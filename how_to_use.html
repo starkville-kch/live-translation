@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SKC Live Translation v3.4.8 - How to Use</title>
+<title>SKC Live Translation v3.5.0 - How to Use</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+KR:wght@500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..700&display=swap" rel="stylesheet">
@@ -481,7 +481,7 @@
 <div class="hero">
   <h1 data-lang="ko">SKC 실시간 번역 자막 시스템 가이드</h1>
   <h1 data-lang="en">SKC Live Translation — Volunteer Guide</h1>
-  <p class="guide-version"><span data-lang="ko">v3.4.8</span><span data-lang="en">v3.4.8</span> | 2026-12-06</p>
+  <p class="guide-version"><span data-lang="ko">v3.5.0</span><span data-lang="en">v3.5.0</span> | 2026-12-19</p>
   <p data-lang="ko">예배의 모든 순서를 실시간 한영 번역 자막으로 전달하기 위한 안내서입니다. 오디오 입력 설정부터 AI 번역 구동, 그리고 자막 방송 운영 절차까지 필요한 모든 내용을 안내합니다.</p>
   <p data-lang="en">This volunteer guide serves to ensure every grace-filled moment of the service is beautifully conveyed through real-time Korean-to-English translation. Find everything you need to configure audio capture, launch the Gemini AI translator, and manage live caption streams.</p>
 </div>
@@ -702,10 +702,12 @@
         <h3 data-lang="ko">2. 상태 모니터 (System Status - 좌측 상단)</h3>
         <h3 data-lang="en">2. System Status Card (Top Left)</h3>
         <p data-lang="ko">
-          <strong>통역 모델</strong>과 테스트 버튼 아래에서 <strong>네트워크 · 지연</strong>을 펼치면 접속 경로별 지연을 볼 수 있습니다. 접어 두어도 측정값이 표시됩니다. 아래 여섯 칸에는 접속자 수, 재연결, 자막 수, 체감 지연, 운영 시간, 추정 비용이 표시됩니다.
+          <strong>통역 모델</strong>에서 Gemini 4 Live Translate(새 설치 기본값) 또는 3.5를 선택하고 <strong>테스트</strong>를 누르세요. 선택은 자동으로 저장됩니다. 기존 설정을 유지한 경우 이전 모델이 표시됩니다. 통역을 시작했다면 <strong>서비스 종료</strong>를 눌러야 모델을 바꿀 수 있습니다. 일시정지 중에는 변경할 수 없습니다.</p>
+        <p data-lang="ko"> <strong>네트워크 · 지연</strong>을 펼치면 접속 경로별 지연을 볼 수 있습니다. 접어 두어도 측정값이 표시됩니다. 아래 여섯 칸에는 접속자 수, 재연결, 자막 수, 체감 지연, 운영 시간, 추정 비용이 표시됩니다.
         </p>
         <p data-lang="en">
-          Below the translation model and its test button, expand the network row for connection details. The folded row shows measured round-trip times. The six tiles show attendees, reconnects, captions, estimated delay, uptime, and estimated cost.
+          Under <strong>Translation Model</strong>, select Gemini 4 Live Translate (the default for new installations) or 3.5 and click <strong>Test</strong>. The selection saves automatically. Upgrades keep your existing model. Once translation starts, click <strong>Stop Service</strong> to change models. Pausing keeps the model locked.</p>
+        <p data-lang="en">Expand the network row for connection details. The folded row shows measured round-trip times. The six tiles show attendees, reconnects, captions, estimated delay, uptime, and estimated cost.
         </p>
       </div>
     </div>
@@ -741,10 +743,10 @@
         <h3 data-lang="ko">5. 입력 장치, 참석자 접속과 이벤트 로그</h3>
         <h3 data-lang="en">5. Microphone, attendee access, and event log</h3>
         <p data-lang="ko">
-          맨 위 <strong>입력 장치 설정</strong>에서 마이크를 선택합니다. <strong>통역 언어</strong> 아래의 <strong>참석자 접속</strong>에서 QR을 보거나 안내문을 인쇄합니다. 폴더 버튼 아래의 <strong>이벤트 로그</strong>에는 최근 메시지가 한 줄로 표시됩니다. 이전 메시지는 로그를 펼쳐 확인해 주세요.
+          맨 위 <strong>입력 장치 설정</strong>에서 마이크를 선택합니다. <strong>통역 언어</strong> 아래의 <strong>참석자 접속</strong>에서 QR을 보거나 안내문을 인쇄합니다. 참석자 접속 아래의 <strong>이벤트 로그</strong>에는 최근 메시지가 한 줄로 표시됩니다. 이전 메시지는 로그를 펼쳐 확인해 주세요.
         </p>
         <p data-lang="en">
-          Select the microphone at the top. Find the QR code and print the poster under <strong>Attendee access</strong>, below the translation languages. The <strong>Event Log</strong> below the folder buttons shows the latest message while folded. Expand it to read earlier events.
+          Select the microphone at the top. Find the QR code and print the poster under <strong>Attendee access</strong>, below the translation languages. The <strong>Event Log</strong> below Attendee access shows the latest message while folded. Expand it to read earlier events.
         </p>
       </div>
     </div>
@@ -845,8 +847,8 @@
           <span data-lang="en">Volunteer Operator</span>
         </td>
         <td>
-          <span data-lang="ko">마이크 장치 선택, 시작/중지, 일시정지, 고정 모델 연결 테스트, 출력 보호 상태, 실시간 자막 모니터링</span>
-          <span data-lang="en">Device selection, start/stop, pause, configured-model testing, output status, caption preview.</span>
+          <span data-lang="ko">마이크 장치 선택, 시작/중지, 일시정지, 통역 모델 선택과 연결 테스트, 출력 보호 상태, 실시간 자막 모니터링</span>
+          <span data-lang="en">Device selection, start/stop, pause, model selection and connection testing, output status, caption preview.</span>
         </td>
       </tr>
       <tr>

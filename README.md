@@ -81,7 +81,7 @@
   * **상태 모니터 & 텔레메트리 (Status & Telemetry)**: 제미나이 AI 처리 지연(Latency), 현장 Wi-Fi 및 공용 HTTPS 접속자 수, RTT 네트워크 품질을 실시간 모니터링합니다.
   * **음성 통역 모니터 (Audio Monitor)**: 관리자가 헤드폰이나 이어폰을 착용하고 참석자에게 송출되는 영어 번역 음성을 서버 PC에서 직접 모니터링할 수 있습니다.
   * **공용 HTTPS QR 코드 & 링크 (Attendee Access)**: Cloudflare Tunnel 기반 공용 보안 QR 코드로 LTE/5G 모바일 환경에서도 즉시 접속할 수 있으며, 터널을 쓰지 않을 때는 현장 Wi-Fi 단독 모드로 자동 전환됩니다.
-  * **고정 모델과 다국어 입력**: 모델은 `config.yaml`의 `gemini.model`을 사용합니다. 주 용도는 한국어 예배의 영어 통역이지만, 중국어 등 다른 원문 언어도 프로그램이 차단하지 않습니다. 입력 언어는 모델이 감지하고 운영자는 출력 언어만 선택합니다. 언어 정보가 없거나 늦어도 자막·음성·전사를 보류하지 않습니다.
+  * **통역 모델과 다국어 입력**: 새로 설치하면 Gemini 4 Live Translate를 사용합니다. 기존 `config.yaml`을 유지하면 저장된 모델로 시작합니다. 통역을 시작하기 전에 **통역 모델**에서 4 또는 3.5를 선택하고 **테스트**를 누르세요. 선택은 `gemini.model`에 자동 저장됩니다. 모델을 바꾸려면 일시정지 상태에서도 **서비스 종료**를 먼저 누르세요. 주 용도는 한국어 예배의 영어 통역이지만, 중국어 등 다른 원문 언어도 프로그램이 차단하지 않습니다. 입력 언어는 모델이 감지하고 운영자는 통역할 언어를 선택합니다. 언어 정보가 없거나 늦어도 자막·음성·전사를 보류하지 않습니다.
   * **운영자 화면 배치**: 왼쪽 맨 위에서 마이크와 입력 레벨을 확인합니다. 자막 미리보기의 높이를 조절하거나 **참석자 화면**을 열 수 있습니다. 폴더 버튼 아래에는 최근 이벤트가 한 줄로 표시됩니다. 오른쪽 **통역 언어** 아래에서 참석자 QR 코드를 보거나 안내문을 인쇄합니다. 좁은 화면에서는 **QR 코드**를 눌러 펼쳐 주세요.
 
 입력 오디오는 `logs/recordings/current_week/YYYY-MM-DD_HHMM.mp3`에 약 128 kbps CBR로 저장합니다. 실제 캡처 포맷을 유지한 채 모노 변환과 16 kHz 리샘플링 전에 녹음하므로, 장치가 16 kHz로 열렸다면 녹음도 16 kHz입니다. 시간당 약 58 MB이며 `Pause` 중에도 녹음합니다. 새 녹음이 시작되면 21일보다 오래된 생성 파일을 정리하고, 잠긴 파일은 경고를 남긴 뒤 현재 녹음을 계속합니다. 필요한 백업은 별도로 복사하세요.
@@ -164,7 +164,7 @@ build_exe.bat
 
 ## 5. 서비스 운영 비용 분석
 
-Google Gemini 3.5 Live Translate API 유료 요금(Paid Tier) 기준입니다. 주일 예배를 진행할 때 예상되는 비용은 다음과 같습니다.
+Google Gemini 4 및 3.5 Live Translate API 유료 요금(Paid Tier) 기준입니다. 주일 예배를 진행할 때 예상되는 비용은 다음과 같습니다.
 
 ### 1. API 요금 기준
 * **입력 오디오 (Input Audio)**: $3.50 / 1M tokens (약 $0.0053 / 분)
@@ -250,7 +250,7 @@ This page acts as the central control room for volunteers to generate attendee P
   * **Status & Telemetry**: Real-time display of Gemini AI turn-onset latency, local Wi-Fi / public HTTPS listener counts, and network RTT.
   * **Audio Monitor**: Allows the operator to listen to the real-time translated voice via headphones.
   * **Public HTTPS QR & Link**: Displays a Cloudflare Tunnel QR code allowing mobile attendees to connect over cellular data (LTE/5G), automatically switching to Local Wi-Fi view when tunneling is unconfigured.
-  * **Configured Model & Source Languages**: The model is fixed by `gemini.model`. Source languages are detected automatically, and language metadata does not block captions or audio. Recognition errors can still pass through.
+  * **Translation model and source languages**: New installations use Gemini 4 Live Translate. Keeping `config.yaml` preserves the previous model. Before starting, choose 4 or 3.5 under **Translation Model** and click **Test**. The console saves the choice to `gemini.model`. Click **Stop Service** to change models, even when paused. Source languages are detected automatically, and language metadata does not block captions or audio. Recognition errors can still pass through.
   * **Console layout**: Check the microphone and input level at the top left. Resize the caption preview or open **Attendee view** from its header. The latest event appears below the folder buttons. Find the QR code and **Print poster** below the translation languages on the right. On a narrow screen, tap **QR code** to expand it.
 
 Input backup uses approximately 128 kbps CBR MP3 at the actual capture rate and channel count before downmixing, including translation pauses. Generated recordings older than 21 days are cleaned up when a new recording starts; locked files produce a warning. Copy important recordings elsewhere. Manual name corrections affect committed captions and saved transcripts only.
@@ -338,7 +338,7 @@ build_exe.bat
 
 ## 5. Service Operational Cost Analysis
 
-This system operates under the Google Gemini 3.5 Live Translate Paid Tier. Below is a cost estimation for a typical Sunday service operation:
+These estimates use the paid rates for Gemini 4 and 3.5 Live Translate. Below is a cost estimation for a typical Sunday service operation:
 
 ### 1. Pricing Basis
 * **Input Audio**: $3.50 / 1M tokens (approx. $0.0053 / min)

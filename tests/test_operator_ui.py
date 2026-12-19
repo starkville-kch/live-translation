@@ -61,10 +61,13 @@ def test_operator_html_structure_and_accessibility():
     assert "#stat-audio" in css
     assert "text-overflow: ellipsis" in css
 
-    # 8. Pinned model and output suppression replace removed operator choices.
+    # 8. The model selector offers only the two translation models.
     assert 'id="btn-refresh-devices"' in html
-    assert 'id="stat-model-name"' in html
-    assert 'id="model-select"' not in html
+    assert '<select id="stat-model-name"' in html
+    assert 'value="gemini-4-live-translate"' in html
+    assert 'value="gemini-3.5-live-translate-preview"' in html
+    assert client.post("/api/config/model", json={"model": "gemini-4-live"}).status_code == 400
+    assert client.post("/api/models/test", json={"model": "stale"}).status_code == 409
     assert 'id="stat-model-status"' in html
     assert 'id="btn-test-selected-model"' in html
 
@@ -158,6 +161,7 @@ def test_pause_resume_status_lifecycle():
     assert st_run["service_running"] is True
     assert st_run["paused"] is False
     assert st_run["pause_duration_s"] == 0.0
+    assert client.post("/api/config/model", json={"model": "invalid"}).status_code == 409
 
     # Pause
     resp_pause = client.post("/api/pause")
@@ -167,6 +171,7 @@ def test_pause_resume_status_lifecycle():
     # Status while paused
     st_paused = client.get("/api/status").json()
     assert st_paused["paused"] is True
+    assert client.post("/api/config/model", json={"model": "invalid"}).status_code == 409
     assert st_paused["pause_duration_s"] >= 0.0
 
     # Resume

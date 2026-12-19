@@ -1,6 +1,6 @@
 <!-- Translation model and network details -->
 <div class="stat-row model-row">
-  <span class="stat-row-label tooltip">
+  <span class="stat-row-label tooltip" id="model-label">
     <span data-lang="ko">통역 모델</span>
     <span data-lang="en">Translation Model</span>
     <span class="tooltiptext" data-lang="ko">실시간 음성 번역 및 자막 스트리밍을 수행하는 구글 제미나이 AI 모델입니다.</span>
@@ -8,8 +8,15 @@
   </span>
   <div class="stat-row-content">
     <div class="model-control-group">
-      {% set model_name = gemini_cfg.get("model", "gemini-3.5-live-translate-preview") if gemini_cfg else "gemini-3.5-live-translate-preview" %}
-      <span id="stat-model-name" title="{{ model_name }}">{{ model_name }}</span>
+      {% set model_name = gemini_cfg.model | default("gemini-4-live-translate") %}
+      <select id="stat-model-name" aria-labelledby="model-label" title="{{ model_name }}" disabled>
+        {% if model_name not in live_models %}
+        <option value="{{ model_name }}" selected disabled>{{ model_name }}</option>
+        {% endif %}
+        {% for model_id, label in (live_models | default({})).items() %}
+        <option value="{{ model_id }}"{% if model_id == model_name %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
       <span id="stat-model-status"><span data-lang="ko">설정됨</span><span data-lang="en">Configured</span></span>
       <div class="model-test-action tooltip tooltip-left">
         <button class="btn" id="btn-test-selected-model">

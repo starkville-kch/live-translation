@@ -87,7 +87,7 @@ Windows PC (본 애플리케이션)
 - 타이포그래피: `Source Serif 4` / `Inter` (영문), `Noto Serif KR` / `Noto Sans KR` (한글).
 
 ### 비용 모델
-- Gemini 3.5 Live Translate 유료 티어: 입력 오디오 $3.50/1M 토큰, 출력 오디오 $21.00/1M 토큰.
+- Gemini 4 및 3.5 Live Translate 유료 티어: 입력 오디오 $3.50/1M 토큰, 출력 오디오 $21.00/1M 토큰.
 - 합산 분당 요율: **약 $0.0368/분** → 60분 예배 약 $2.21.
 - 출력 언어마다 독립 API 세션 비용이 발생합니다. 같은 출력 언어의 참석자 수가 늘어도 API 세션은 추가되지 않습니다.
 
@@ -99,7 +99,7 @@ Windows PC (본 애플리케이션)
 | :--- | :--- | :--- | :--- |
 | **애플리케이션 런타임** | Python 3.10+ / FastAPI / Uvicorn | Node.js, Go, Rust | Gemini Live API Python SDK 최적화, PyAudio 연동, FastAPI 비동기 SSE/WS 팬아웃 |
 | **오디오 캡처** | PyAudio (PortAudio 래퍼) | sounddevice, Pygame | Windows WASAPI 직접 연결, 순수 바이트 연산으로 의존성 최소화 |
-| **번역 엔진** | Gemini Live API (`gemini-3.5-live-translate-preview`) | OpenAI Realtime, Whisper+DeepL+ElevenLabs | 단일 패스 번역·음성합성, 지연 ~0.5초. OpenAI Realtime 대비 약 85% 저렴 |
+| **번역 엔진** | Gemini 4 Live Translate (기본) 또는 3.5 | OpenAI Realtime, Whisper+DeepL+ElevenLabs | 한 연결에서 자막과 합성음을 받습니다. [설교 재생 결과](/docs/evaluation.md#2026-12-19-설교-전체-비교)를 참고하세요. |
 | **자막 스트리밍** | SSE + 이진 WebSocket 혼합 | WebSocket 단일, WebRTC/LiveKit | SSE 자동 재연결(iOS Safari 포함), 오디오 미사용 기기 트래픽 절감 |
 | **브라우저 오디오 재생** | Web Audio API (PCM16 큐) | HTML5 `<audio>`, HLS/DASH | HLS 5~10초 버퍼링 지연 제거, 자막과 완벽 동기화된 실시간 재생 |
 
@@ -125,7 +125,7 @@ Windows PC (본 애플리케이션)
 | `app/recording.py` | 네이티브 캡처 PCM의 MP3 백업, 연속 시간축과 누락 메타데이터, 21일 초과 파일 정리 |
 | `app/translation_manager.py` | 다중 타겟 번역 매니저 — 세션 팬아웃, 장애 격리, 세션 수명주기 오케스트레이션 |
 | `app/languages.py` | 지원 언어 카탈로그 (70+ 언어, 네이티브 명칭, 유효성 검증) |
-| `app/gemini_session.py` | 고정 모델의 Gemini Live 세션, 입력 언어 기반 출력 보호, 재연결, GoAway 처리 |
+| `app/gemini_session.py` | 선택한 모델의 Gemini Live 세션, 입력 언어 기반 출력 보호, 재연결, GoAway 처리 |
 | `app/broadcast.py` | SSE 자막 팬아웃 + 바이너리 PCM 오디오 팬아웃 |
 | `app/server.py` | FastAPI 라우트 + 수명주기 셧다운 이벤트 + 템플릿 렌더링 + 미들웨어 |
 | `app/templates/operator/` | 모듈식 운영자 콘솔 템플릿 (`_auth_modal.html`, `_language_targets.html` 등) |
@@ -159,6 +159,8 @@ Windows PC (본 애플리케이션)
 
 ## 6. 단계별 개발 현황
 
+- [x] 2026-12-19 [예배 전 통역 모델 선택](/docs/walkthrough.md#2026-12-19---통역-모델-선택과-세션-유지)을 지원합니다.
+
 - [x] 2026-11-08 현장 검토 반영: 단일 운영자 화면, 고정 모델, 원시 입력 MP3 백업, 이름 교정, 입력 언어에 따른 출력 보호를 구현했습니다. 기존 라이브 전사 기준 CER는 18.0%/19.1%이며 새 버전의 실음성 정확도 개선은 미검증입니다. [작업 결과](single-operator-results.md), [평가](evaluation.md), [추가 정리 승인표](single-operator-audit.md)를 참고하세요.
 
 | Phase | 범위 | 상태 |
@@ -183,7 +185,7 @@ Windows PC (본 애플리케이션)
 | 17 | UI 외부 템플릿 리팩토링: `attendee.html` 및 `operator.html`을 `server.py`에서 분리하고, 개발 환경 실시간 핫 리로드를 위한 동적 로더 구현 | ✅ 완료 |
 | 18 | 운영자 콘솔 UX: 고정 헤더, 상태 스트립 헤더 통합, 반응형 타이틀, 6열 통계 그리드, 전체 요소 툴팁, 사용 가이드 카드. 참석자 화면: 한국어 탭 보기 (백엔드 `ko` 필드), 단락 그루핑, 타임스탬프 제거, 폰트 범위 20–40px. GoAway 로그 INFO 레벨 수정. 운영자 미리보기 중복 텍스트 버그 수정. | ✅ 완료 |
 | 19 | 독립 설정 마법사 GUI (`setup_gui.py` / `SKC_setup.exe`) 및 2개 실행 파일 배포 아키텍처 구현 | ✅ 완료 |
-| 20 | 과거 모델 선택·LKG·폴백 구현은 제거하고 `gemini.model` 직접 사용으로 대체 | ✅ 제거 완료 |
+| 20 | 과거 자동 모델 탐색·LKG·폴백 구현은 제거하고 `gemini.model` 직접 사용으로 대체 | ✅ 제거 완료 |
 | 21 | 수동 Pause/Resume 세션 경계와 세대 격리 유지. 원문 언어에 따른 자동 리셋·자막 숨김·음소거는 사용하지 않음 | ✅ 현재 동작 반영 |
 | 22 | 운영자 콘솔 컨트롤 바 분리 및 일시정지 알림: 3열 고정 레이아웃, `role="status"` 및 `aria-live="polite"` 접근성 상태 배지, 일시정지 경과 타이머, 3분 경과 주황색 강조 알림, `prefers-reduced-motion` 지원 및 비활성 중립 회색 종료 버튼 | ✅ 완료 |
 | 23 | HTTPS 공인 접속 및 보안 강화 (Release v3.0.0): Cloudflare Named Tunnel 백그라운드 매니저, PublicHostGuard 미들웨어, 운영자 HMAC-SHA256 세션 인증, 네트워크/AI 지연 분리 텔레메트리, 2열 데스크톱 설정 마법사 (1060x670), 병렬 멀티스레드 빌더 (`build_parallel.py`) 및 포트 8080 표준화 | ✅ 완료 |
@@ -206,7 +208,7 @@ audio:
   auto_stop_timeout_min: 10
 
 gemini:
-  model: gemini-3.5-live-translate-preview
+  model: gemini-4-live-translate
   voice: "orus"
 # 교회 내부 Wi-Fi (현장 접속용)
 intranet:

@@ -22,6 +22,9 @@ let lastStatusData = null;
 let _cachedDeviceName = "";
 let _isRefreshingDevices = false;
 let isTestingModel = false;
+let savingModel = false;
+let modelRevision = 0;
+let modelLocked = true;
 let _serviceRunning = false;
 let _paused = false;
 let _pauseTimerLocal = 0;
@@ -341,6 +344,8 @@ function updateControlBar(st) {
   const isRunning = Boolean(st && st.service_running);
   const isPaused = Boolean(st && st.paused);
   const stateStr = st ? (st.state || (isRunning ? 'running' : 'stopped')) : 'stopped';
+  modelLocked = isRunning || isPaused || !['stopped', 'failed'].includes(stateStr);
+  updateModelControls();
   const sessionStatus = st && st.session ? st.session.status : '';
 
   if (!isRunning && stateStr === 'stopped') {
@@ -519,6 +524,7 @@ function updateControlBar(st) {
 
 if (btnPrimaryAction) {
   btnPrimaryAction.addEventListener('click', async () => {
+    if (savingModel) return;
     if (!_serviceRunning) {
       if (_selectedTargets.length === 0) {
         const isEn = getOperatorUiLanguage() === 'en';
@@ -659,12 +665,45 @@ if (autoStopSelect) {
 
 // ============================================================
 const btnTestModel = document.getElementById('btn-test-selected-model');
+const modelSelect = document.getElementById('stat-model-name');
+
+/** @returns {void} */
+function updateModelControls() {
+  if (modelSelect) modelSelect.disabled = modelLocked || savingModel || isTestingModel;
+  if (btnTestModel) btnTestModel.disabled = savingModel || isTestingModel;
+}
+
+/** @returns {Promise<void>} */
+async function saveModelSelection() {
+  const model = modelSelect.value;
+  savingModel = true;
+  modelRevision++;
+  updateModelControls();
+  try {
+    const res = await fetch('/api/config/model', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model })
+    });
+    if (!res.ok || (await res.json()).model !== model) throw new Error('Model save failed');
+    modelSelect.title = model;
+  } catch {
+    modelSelect.value = modelSelect.title;
+    alert(getOperatorUiLanguage() === 'en' ? 'Could not save the translation model. Stop translation and try again.'
+      : '통역 모델을 저장하지 못했습니다. 통역을 종료한 후 다시 시도해 주세요.');
+  } finally {
+    modelRevision++;
+    savingModel = false;
+    updateModelControls();
+  }
+}
+modelSelect?.addEventListener('change', saveModelSelection);
 if (btnTestModel) {
   btnTestModel.addEventListener('click', async () => {
-    const modelName = document.getElementById('stat-model-name')?.textContent || '';
+    const modelName = modelSelect?.value;
     if (!modelName || isTestingModel) return;
 
     isTestingModel = true;
+    updateModelControls();
     const isEn = getOperatorUiLanguage() === 'en';
     const statusEl = document.getElementById('stat-model-status');
     if (statusEl) {
@@ -677,7 +716,7 @@ if (btnTestModel) {
       const res = await fetch('/api/models/test', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({})
+        body: JSON.stringify({ model: modelName })
       });
       const data = await res.json();
       if (statusEl) {
@@ -698,7 +737,7 @@ if (btnTestModel) {
         statusEl.title = err.message;
       }
     } finally {
-      setTimeout(() => { isTestingModel = false; }, 3000);
+      setTimeout(() => { isTestingModel = false; updateModelControls(); }, 3000);
     }
   });
 }
@@ -1050,6 +1089,7 @@ function networkSummary(telemetry, hasPublic) {
 
 /** Refresh operator status and target visibility. @returns {Promise<void>} */
 async function pollStatus() {
+  const revision = modelRevision;
   let st;
   try {
     const res = await fetch('/api/status');
@@ -1144,10 +1184,9 @@ async function pollStatus() {
       }
     }
 
-    const modelNameEl = document.getElementById('stat-model-name');
-    if (modelNameEl && st.session?.model) {
-      modelNameEl.textContent = st.session.model;
-      modelNameEl.title = st.session.model;
+    if (modelSelect && st.session?.model && !savingModel && !isTestingModel && revision === modelRevision) {
+      modelSelect.value = st.session.model;
+      modelSelect.title = st.session.model;
     }
     const modelStatusEl = document.getElementById('stat-model-status');
     if (modelStatusEl && !isTestingModel) {

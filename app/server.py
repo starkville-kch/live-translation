@@ -81,6 +81,8 @@ from app.config import (
     church_cfg,
     gemini_cfg,
     gemini_model,
+    LIVE_TRANSLATE_MODELS,
+    save_gemini_model,
     get_app_root,
     logging_cfg,
     network_cfg,
@@ -1454,12 +1456,33 @@ async def select_device(request: Request, body: dict):
 
 
 
+@app.post("/api/config/model")
+async def update_model(request: Request, body: dict):
+    if auth_err := _check_auth(request):
+        return auth_err
+    async with _state_lock:
+        if (_state not in (ServiceState.STOPPED, ServiceState.FAILED)
+                or manager.is_running or manager.is_paused
+                or (_auto_restart_task and not _auto_restart_task.done())):
+            return JSONResponse(status_code=409, content={"error": "translation_running"})
+        try:
+            save_gemini_model(body.get("model", ""))
+        except ValueError:
+            return JSONResponse(status_code=400, content={"error": "invalid_model"})
+        except OSError:
+            return JSONResponse(status_code=500, content={"error": "model_save_failed"})
+        operator_events.add("config", f"Translation model: {gemini_model()}")
+        return {"ok": True, "model": gemini_model()}
+
+
 @app.post("/api/models/test")
 async def test_model(request: Request, body: dict):
     if auth_err := _check_auth(request):
         return auth_err
     model_name = gemini_model()
-    compatible, capabilities, message = await verify_model_compatibility(model_name)
+    if body.get("model", model_name) != model_name:
+        return JSONResponse(status_code=409, content={"error": "model_changed"})
+    compatible, capabilities, message = await verify_model_compatibility(model_name, voice_name=gemini_cfg()["voice"])
     return {"ok": compatible, "capabilities": capabilities, "message": message, "model": model_name}
 
 
@@ -1556,6 +1579,7 @@ async def operator_page(request: Request):
         "operator.html",
         default_ui_lang=default_lang,
         gemini_cfg=gemini_cfg(),
+        live_models=LIVE_TRANSLATE_MODELS,
         translation_cfg=t_cfg,
         auth_enabled=auth_enabled,
         authenticated=authenticated,

@@ -44,6 +44,7 @@ def test_public_operator_and_mutations_are_denied_404():
             "/api/models/test",
             "/api/models/dismiss-alert",
             "/api/config/auto-stop",
+            "/api/config/model",
             "/api/config/auto-drift-correction",
             "/api/events",
             "/api/qr.png",
